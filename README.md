@@ -7,7 +7,7 @@ UI backed by a FastAPI service that collects IT symptoms over multiple turns,
 remembers prior fixes, invokes validated deterministic mock checks, and records
 approved remediation decisions in SQLite audit logs.
 
-Repository: https://github.com/shekarbolligorla/conversational_ai_assig_p7
+Repository: https://github.com/shekarbolligorla/IT-Troubleshooting-Agent
 
 The implementation uses only synthetic data and mock checks. It has **no shell,
 network-administration, registry, printer-control, or operating-system side effects**.
