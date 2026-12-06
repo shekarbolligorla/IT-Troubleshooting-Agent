@@ -1,0 +1,10 @@
+.venv/
+.venv-1/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.env
+test-data/
+data/*.db
+memory/*.db
+Group_*_A1_PhaseI_P7.zip

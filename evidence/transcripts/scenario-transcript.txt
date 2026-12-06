@@ -1,0 +1,61 @@
+P7 IT TROUBLESHOOTING AGENT - EXECUTED TRANSCRIPT
+FastAPI routes + SQLite; deterministic synthetic diagnostics only.
+
+UC1 - Wi-Fi issue with multi-turn attempted-fix memory
+  USER: My laptop cannot connect to Wi-Fi.
+  ASSISTANT: I retained the wifi issue and symptoms Cannot connect to Wi-Fi. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Cannot connect to Wi-Fi"], "attempted_fixes": []}
+  USER: Yes, I restarted the router.
+  ASSISTANT: I retained the wifi issue and symptoms Cannot connect to Wi-Fi. Previously attempted fixes: Restarted router/modem. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Cannot connect to Wi-Fi"], "attempted_fixes": ["Restarted router/modem"]}
+  USER: Check Wi-Fi status.
+  ASSISTANT: Mock diagnostic status: router_restart_already_attempted. {'detail': 'The router restart is already in the session history; do not repeat it. The mock adapter reading is available as supporting synthetic evidence.', 'mock_reading': {'status': 'working', 'signal_strength': '80%'}} One approved next step is 'Restart the Wi-Fi adapter through approved device settings'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Cannot connect to Wi-Fi"], "attempted_fixes": ["Restarted router/modem"]}
+  TOOL RESULT: {"session_id": "443ae67c-159e-448e-8271-918e9bb1ac0c", "status": "router_restart_already_attempted", "evidence": {"detail": "The router restart is already in the session history; do not repeat it. The mock adapter reading is available as supporting synthetic evidence.", "mock_reading": {"status": "working", "signal_strength": "80%"}}, "arguments": {"service": "wifi", "symptoms": ["Cannot connect to Wi-Fi"], "attempted_fixes": ["Restarted router/modem"]}, "source": "mock_system_check", "side_effects": false}
+
+UC2 - Printer issue
+  USER: Printer is not printing.
+  ASSISTANT: I retained the printer issue and symptoms Printer not printing. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Open the printer queue and remove only the specific stuck print job.
+  RETAINED STATE: {"service": "printer", "symptoms": ["Printer not printing"], "attempted_fixes": []}
+  USER: Check printer status.
+  ASSISTANT: Mock diagnostic status: offline. {'status': 'offline', 'paper': 'available'} One approved next step is 'Open the printer queue and remove only the specific stuck print job'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "printer", "symptoms": ["Printer not printing"], "attempted_fixes": []}
+  TOOL RESULT: {"session_id": "64094505-b94c-4158-841c-ba4b9abbf6a1", "status": "offline", "evidence": {"status": "offline", "paper": "available"}, "arguments": {"service": "printer", "symptoms": ["Printer not printing"], "attempted_fixes": []}, "source": "mock_system_check", "side_effects": false}
+
+UC3 - Slow computer / disk check
+  USER: Laptop is very slow.
+  ASSISTANT: I retained the slow issue and symptoms Slow computer performance. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Review storage usage and remove only files you recognize and no longer need.
+  RETAINED STATE: {"service": "slow", "symptoms": ["Slow computer performance"], "attempted_fixes": []}
+  USER: Check system resources.
+  ASSISTANT: Mock diagnostic status: check_complete. {'free_space': '3GB'} One approved next step is 'Review storage usage and remove only files you recognize and no longer need'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "slow", "symptoms": ["Slow computer performance"], "attempted_fixes": []}
+  TOOL RESULT: {"session_id": "1a53939e-8746-4e59-94c6-9c7ba6b38155", "status": "check_complete", "evidence": {"free_space": "3GB"}, "arguments": {"service": "slow", "symptoms": ["Slow computer performance"], "attempted_fixes": []}, "source": "mock_system_check", "side_effects": false}
+
+UC4 - Application crash
+  USER: VS Code keeps crashing.
+  ASSISTANT: I retained the application issue and symptoms Application crashes or closes unexpectedly. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Save work and restart the affected application.
+  RETAINED STATE: {"service": "application", "symptoms": ["Application crashes or closes unexpectedly"], "attempted_fixes": []}
+  USER: Analyze application status.
+  ASSISTANT: Mock diagnostic status: high_memory_usage. {'status': 'high_memory_usage'} One approved next step is 'Save work and restart the affected application'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "application", "symptoms": ["Application crashes or closes unexpectedly"], "attempted_fixes": []}
+  TOOL RESULT: {"session_id": "435d2826-33b5-45dc-8851-799f54da8473", "status": "high_memory_usage", "evidence": {"status": "high_memory_usage"}, "arguments": {"service": "application", "symptoms": ["Application crashes or closes unexpectedly"], "attempted_fixes": []}, "source": "mock_system_check", "side_effects": false}
+
+UC5 - Login failure and credential-safe recovery
+  USER: Cannot login to my account.
+  ASSISTANT: I retained the login issue and symptoms Unable to log in. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Use the institution's official password-reset process; never share credentials.
+  RETAINED STATE: {"service": "login", "symptoms": ["Unable to log in"], "attempted_fixes": []}
+  USER: Check authentication status.
+  ASSISTANT: Mock diagnostic status: authentication_failed. {'status': 'authentication_failed', 'next_step': 'Use the official password-reset process; never share a password here.'} One approved next step is 'Use the institution's official password-reset process; never share credentials'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "login", "symptoms": ["Unable to log in"], "attempted_fixes": []}
+  TOOL RESULT: {"session_id": "5d43f36e-2258-4aca-8756-fc12a9505fa0", "status": "authentication_failed", "evidence": {"status": "authentication_failed", "next_step": "Use the official password-reset process; never share a password here."}, "arguments": {"service": "login", "symptoms": ["Unable to log in"], "attempted_fixes": []}, "source": "mock_system_check", "side_effects": false}
+  APPROVED SAFE ACTION: {"action": "official-password-reset", "instruction": "Use the institution's official password-reset process; never share credentials", "status": "approved_and_logged", "executed": false, "note": "No real system-side change is permitted in this assignment."}
+  AUDIT EVENTS: ["session_created", "message", "assistant_response", "tool_call", "message", "assistant_response", "remediation"]
+
+NEGATIVE 1 - Empty input
+  INPUT: empty string; HTTP 422
+  ACTUAL: Input cannot be empty.
+
+NEGATIVE 2 - Random text
+  INPUT: asdasdasdasdas
+  ACTUAL: Please describe your issue more clearly. You can report Wi-Fi, printer, slow computer/disk, application crash, login, VPN, or DNS symptoms.
+  TOOL CALLED: False
