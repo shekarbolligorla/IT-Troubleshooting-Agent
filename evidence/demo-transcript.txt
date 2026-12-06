@@ -1,0 +1,55 @@
+﻿P7 IT TROUBLESHOOTING DIALOGUE AGENT - EXECUTION TRANSCRIPT
+Execution mode: FastAPI TestClient with SQLite; mock checks only.
+
+S1 - Collect Wi-Fi symptoms
+  USER: My laptop has no internet over Wi-Fi.
+  ASSISTANT: I retained the wifi issue and symptoms No internet connection. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["No internet connection"], "attempted_fixes": []}
+
+S2 - Retain a previously attempted fix across turns
+  USER: My Wi-Fi keeps disconnecting.
+  ASSISTANT: I retained the wifi issue and symptoms Repeated disconnections. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": []}
+  USER: I already tried restarting the router.
+  ASSISTANT: I retained the wifi issue and symptoms Repeated disconnections. Previously attempted fixes: Restarted router/modem. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": ["Restarted router/modem"]}
+
+S3 - Invoke the validated mock system-check tool
+  USER: Wi-Fi is disconnected on my laptop.
+  ASSISTANT: I retained the wifi issue and symptoms Repeated disconnections. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": []}
+  USER: I tried restarting the router.
+  ASSISTANT: I retained the wifi issue and symptoms Repeated disconnections. Previously attempted fixes: Restarted router/modem. You can say 'run diagnostic' next. An approved remediation would be Restart the Wi-Fi adapter through approved device settings.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": ["Restarted router/modem"]}
+  USER: Please run diagnostic.
+  ASSISTANT: Mock diagnostic status: router_restart_already_attempted. The symptom set is recorded after a router restart, so a second restart is not recommended. One approved next step is 'Restart the Wi-Fi adapter through approved device settings'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": ["Restarted router/modem"]}
+  TOOL RESULT: {"session_id": "5b76753f-1363-4307-9b4f-9ac9c9a4d527", "status": "router_restart_already_attempted", "evidence": "The symptom set is recorded after a router restart, so a second restart is not recommended.", "arguments": {"service": "wifi", "symptoms": ["Repeated disconnections"], "attempted_fixes": ["Restarted router/modem"]}, "source": "mock_system_check", "side_effects": false}
+
+S4 - Read SQLite memory and diagnose a printer issue
+  USER: Printer is offline on my laptop.
+  ASSISTANT: I retained the printer issue and symptoms Printer reports offline. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Open the printer queue and remove only the specific stuck print job.
+  RETAINED STATE: {"service": "printer", "symptoms": ["Printer reports offline"], "attempted_fixes": []}
+  USER: I tried reinstalling printer.
+  ASSISTANT: I retained the printer issue and symptoms Printer reports offline. Previously attempted fixes: Reinstalled printer. You can say 'run diagnostic' next. An approved remediation would be Open the printer queue and remove only the specific stuck print job.
+  RETAINED STATE: {"service": "printer", "symptoms": ["Printer reports offline"], "attempted_fixes": ["Reinstalled printer"]}
+  SQLITE STATE BEFORE NEXT TURN: {"service": "printer", "symptoms": ["Printer reports offline"], "attempted_fixes": ["Reinstalled printer"]}
+  USER: Run diagnostic now.
+  ASSISTANT: Mock diagnostic status: print_queue_check. Synthetic printer check found one queued document and an offline printer status. One approved next step is 'Open the printer queue and remove only the specific stuck print job'. Send the action ID with approval to log it; no real system change is made.
+  RETAINED STATE: {"service": "printer", "symptoms": ["Printer reports offline"], "attempted_fixes": ["Reinstalled printer"]}
+  TOOL RESULT: {"session_id": "61925dce-c8bf-4559-8fff-0ea6d9ca8bed", "status": "print_queue_check", "evidence": "Synthetic printer check found one queued document and an offline printer status.", "arguments": {"service": "printer", "symptoms": ["Printer reports offline"], "attempted_fixes": ["Reinstalled printer"]}, "source": "mock_system_check", "side_effects": false}
+
+S5 - Require approval and audit a safe remediation
+  USER: VPN has no service.
+  ASSISTANT: I retained the vpn issue and symptoms No VPN service. Previously attempted fixes: none recorded. You can say 'run diagnostic' next. An approved remediation would be Disconnect and reconnect the approved VPN profile.
+  RETAINED STATE: {"service": "vpn", "symptoms": ["No VPN service"], "attempted_fixes": []}
+  APPROVED ACTION RESULT: {"action": "vpn-reconnect", "instruction": "Disconnect and reconnect the approved VPN profile", "status": "approved_and_logged", "executed": false, "note": "No real system-side change is permitted in this assignment."}
+  AUDIT EVENTS: ["session_created", "message", "assistant_response", "remediation"]
+
+N1 - Reject blank input
+  HTTP STATUS: 422
+  ERROR: Message cannot be blank
+
+N2 - Reject a remediation outside the approved catalog
+  HTTP STATUS: 400
+  ERROR: Action is not in the approved catalog
