@@ -1,4 +1,4 @@
-"""Streamlit entry point for the P7 troubleshooting chat interface.
+"""Streamlit entry point for the IT Troubleshooting Dialogue Agent chat interface.
 
 Start FastAPI first, then run:
     python -m streamlit run app.py
@@ -23,7 +23,7 @@ ACTION_BY_SERVICE = {
 }
 
 st.set_page_config(
-    page_title="IT Troubleshooting Agent | P7",
+    page_title="IT Troubleshooting Dialogue Agent",
     layout="centered",
 )
 
@@ -78,7 +78,7 @@ if "session_id" not in st.session_state:
     start_session()
 
 st.title("IT Troubleshooting Dialogue Agent")
-st.caption("P07 · Multi-turn symptom collection · Validated mock diagnostics · SQLite memory")
+st.caption("Multi-turn symptom collection · Validated mock diagnostics · SQLite memory")
 st.info(
     "Describe the affected service and symptoms. The diagnostics are synthetic "
     "classroom checks; they do not inspect or change your device."
