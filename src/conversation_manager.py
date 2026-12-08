@@ -24,7 +24,7 @@ store = StateStore(DATABASE_PATH)
 app = FastAPI(
     title="IT Troubleshooting Dialogue Agent",
     version="1.0.0",
-    description="A stateful, safe mock IT troubleshooting API for P7.",
+    description="A stateful, safe mock IT troubleshooting API for dialogue-based troubleshooting.",
 )
 
 

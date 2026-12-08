@@ -78,7 +78,7 @@ if "session_id" not in st.session_state:
     start_session()
 
 st.title("IT Troubleshooting Dialogue Agent")
-st.caption("Multi-turn symptom collection · Validated mock diagnostics · SQLite memory")
+st.caption("Multi-turn symptoms collection ·")
 st.info(
     "Describe the affected service and symptoms. The diagnostics are synthetic "
     "classroom checks; they do not inspect or change your device."
