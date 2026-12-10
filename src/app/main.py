@@ -3,6 +3,7 @@
     POST /sessions            start a session
     POST /chat                send one message, get one reply
     GET  /sessions/{id}       read the stored case file
+    DELETE /sessions/{id}     erase the case file and its messages
     GET  /health              mode and status
     GET  /                    a minimal chat page for demonstrations
 """
@@ -134,6 +135,13 @@ def create_app(orchestrator: Optional[Orchestrator] = None) -> FastAPI:
         if case is None:
             raise HTTPException(status_code=404, detail="Unknown session.")
         return case
+
+    @app.delete("/sessions/{session_id}")
+    def forget_case(session_id: str) -> Dict[str, Any]:
+        # Erase on request (Session 5, slide 25): the case file and every message of the session.
+        if not get_orchestrator().forget_session(session_id):
+            raise HTTPException(status_code=404, detail="Unknown session.")
+        return {"session_id": session_id, "deleted": True}
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:

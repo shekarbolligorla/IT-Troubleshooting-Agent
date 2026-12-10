@@ -95,6 +95,27 @@ def tool_timeout_s() -> float:
     return _float("TOOL_TIMEOUT_S", 5.0)
 
 
+def _flag(name: str, default: bool) -> bool:
+    value = (os.getenv(name) or "").strip().lower()
+    if not value:
+        return default
+    return value not in ("0", "false", "no")
+
+
+def log_text() -> bool:
+    """Whether the turn log may keep what the user typed (Session 5, slide 25: "never log raw memories").
+
+    Off by default. The scenario runner turns it on for its own log, because
+    those messages are synthetic test inputs that the transcripts show anyway.
+    """
+    return _flag("HELPDESK_LOG_TEXT", False)
+
+
+def retention_days() -> float:
+    """Days a session is kept after its last update (Session 5, slide 25: "set retention limits"). 0 keeps everything."""
+    return max(0.0, _float("HELPDESK_RETENTION_DAYS", 30.0))
+
+
 @dataclass(frozen=True)
 class ModelSettings:
     base_url: str

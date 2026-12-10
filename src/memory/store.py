@@ -10,7 +10,7 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
@@ -167,6 +167,40 @@ class MemoryStore:
             latest.pop(r["fix_id"], None)  # re-insert, so the order follows the latest outcome
             latest[r["fix_id"]] = PastFix(r["fix_id"], FixStatus(r["status"]), r["updated_at"][:10], r["session_id"])
         return list(latest.values())
+
+    # --- privacy: erase on request, and expire --------------------------------
+
+    _SESSION_TABLES = ("tool_calls", "turns", "symptoms", "attempted_fixes", "reported_fixes", "sessions")
+
+    def delete_session(self, session_id: str) -> bool:
+        """Erase one session and everything stored for it. Returns False if it did not exist.
+
+        Its fixes also disappear from the device history that later sessions
+        recall, so nothing of the erased case is remembered anywhere.
+        """
+        exists = self.conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
+        if exists is None:
+            return False
+        with self.transaction():  # all of the case or none of it, never half
+            self._delete_rows(session_id)
+        return True
+
+    def purge_expired(self, days: float) -> int:
+        """Erase sessions not updated for `days` days. 0 keeps everything. Returns how many were erased."""
+        if days <= 0:
+            return 0
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+        stale = [r[0] for r in self.conn.execute("SELECT session_id FROM sessions WHERE updated_at < ?", (cutoff,))]
+        if stale:
+            with self.transaction():
+                for session_id in stale:
+                    self._delete_rows(session_id)
+        return len(stale)
+
+    def _delete_rows(self, session_id: str) -> None:
+        # Called outside a turn only (the turn lock is held, no turn transaction is open).
+        for table in self._SESSION_TABLES:  # child tables first, sessions last
+            self.conn.execute(f"DELETE FROM {table} WHERE session_id = ?", (session_id,))
 
     def summary(self, session_id: str) -> Optional[Dict[str, Any]]:
         case = self.load(session_id)

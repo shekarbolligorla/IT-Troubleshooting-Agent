@@ -37,6 +37,32 @@ from tools.model_decider import DecisionStep
 ONLY_ONE_STEP = "only one step was possible"
 
 
+def _hidden(text: Any) -> str:
+    return f"[not logged: {len(text) if isinstance(text, str) else 0} characters]"
+
+
+def _redact(entry: Dict[str, Any]) -> None:
+    """Keep what the user typed out of the turn log (Session 5, slide 25; Session 3, slide 16).
+
+    The user's message, the symptoms and the user's own words about fixes
+    they tried are replaced by their length. Device ID, problem type,
+    actions, tool calls and timings stay, because those are what the log is
+    for: debugging, cost and audit.
+    """
+    if entry.get("user_text") is not None:
+        entry["user_text"] = _hidden(entry["user_text"])
+    facts = entry.get("facts")
+    if isinstance(facts, dict):
+        for key in ("symptoms", "tried_before"):
+            if isinstance(facts.get(key), list):
+                facts[key] = [_hidden(item) for item in facts[key]]
+    changes = entry.get("changes")
+    if isinstance(changes, dict):
+        for key in ("symptoms", "reported_fixes"):
+            if isinstance(changes.get(key), list):
+                changes[key] = [_hidden(item) for item in changes[key]]
+
+
 class UnknownSessionError(KeyError):
     """The session ID does not exist."""
 
@@ -71,10 +97,16 @@ class TurnResult:
 
 
 class Orchestrator:
-    def __init__(self, store: Optional[MemoryStore] = None, turn_log: Optional[Path] = None):
+    def __init__(
+        self, store: Optional[MemoryStore] = None, turn_log: Optional[Path] = None, log_text: Optional[bool] = None
+    ):
         self.store = store or MemoryStore()
         self.turn_log = Path(turn_log) if turn_log is not None else config.turn_log_path()
+        # Whether the turn log may keep what the user typed. Off unless asked for.
+        self.log_text = config.log_text() if log_text is None else log_text
         self._lock = threading.Lock()
+        with self._lock:
+            self.store.purge_expired(config.retention_days())
 
     # The store's SQLite connection is shared by every request thread, and a
     # turn holds an open transaction on it. Anything else that touches the
@@ -84,7 +116,13 @@ class Orchestrator:
 
     def start_session(self) -> str:
         with self._lock:
+            self.store.purge_expired(config.retention_days())  # a long-running service expires old cases too
             return self.store.create_session()
+
+    def forget_session(self, session_id: str) -> bool:
+        """Erase a session on the user's request. False if it did not exist."""
+        with self._lock:
+            return self.store.delete_session(session_id)
 
     def case_summary(self, session_id: str) -> Optional[Dict[str, Any]]:
         """The stored case file as a dict, or None for an unknown session."""
@@ -342,6 +380,8 @@ class Orchestrator:
             "duration_ms": int((time.perf_counter() - started) * 1000),
         }
         entry.update(extra)
+        if not self.log_text:
+            _redact(entry)
         try:
             self.turn_log.parent.mkdir(parents=True, exist_ok=True)
             with self.turn_log.open("a", encoding="utf-8") as handle:

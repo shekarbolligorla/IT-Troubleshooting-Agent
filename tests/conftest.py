@@ -16,6 +16,8 @@ def isolated_settings(monkeypatch, tmp_path):
         "MODEL_REASONING_EFFORT",
         "MODEL_DECIDES",
         "TOOL_TIMEOUT_S",
+        "HELPDESK_LOG_TEXT",
+        "HELPDESK_RETENTION_DAYS",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HELPDESK_DB", str(tmp_path / "helpdesk.db"))
