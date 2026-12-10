@@ -71,10 +71,12 @@ def _run_system_check(args: RunSystemCheckArgs, case: CaseFile) -> Any:
 
 
 def _get_candidate_fixes(args: GetCandidateFixesArgs, case: CaseFile) -> Any:
-    # The exclusion list and the findings come from memory, not from the
-    # caller, so a tried fix can never be offered again by mistake.
+    # The exclusion list, the findings and the device's earlier cases come
+    # from memory, not from the caller, so a tried fix can never be offered
+    # again by mistake.
+    history = {past.fix_id: (past.status.value, past.date) for past in case.device_history}
     return fix_catalog.get_candidate_fixes(
-        args.category.value, exclude=case.tried_fix_ids(), findings=case.findings()
+        args.category.value, exclude=case.tried_fix_ids(), findings=case.findings(), history=history
     )
 
 

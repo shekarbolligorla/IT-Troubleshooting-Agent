@@ -98,6 +98,17 @@ class ReportedFix:
 
 
 @dataclass
+class PastFix:
+    """Long-term memory: a fix tried on the same device, for the same problem
+    type, in an earlier session, with the outcome the user reported then."""
+
+    fix_id: str
+    status: FixStatus  # worked or failed, never pending
+    date: str  # YYYY-MM-DD, when that earlier session was last updated
+    session_id: str
+
+
+@dataclass
 class CheckRecord:
     check_type: str
     device_id: Optional[str]
@@ -122,6 +133,8 @@ class CaseFile:
     checks: List[CheckRecord] = field(default_factory=list)
     recent_turns: List[Turn] = field(default_factory=list)
     turn_count: int = 0
+    # Earlier sessions on the same device and problem type (long-term memory).
+    device_history: List[PastFix] = field(default_factory=list)
 
     @property
     def pending_fix(self) -> Optional[AttemptedFix]:
@@ -158,7 +171,22 @@ class CaseFile:
                 found[check.check_type] = str(check.data.get("status", "unknown"))
         return found
 
+    def history_outcomes(self) -> Dict[str, PastFix]:
+        """fix ID -> what happened to it on this device in an earlier session."""
+        return {past.fix_id: past for past in self.device_history}
+
     def to_dict(self) -> Dict[str, Any]:
+        data = self._to_dict()
+        # Only present when there is something to show, so a case on a device
+        # with no earlier sessions looks exactly as it did before.
+        if self.device_history:
+            data["device_history"] = [
+                {"fix_id": past.fix_id, "status": past.status.value, "date": past.date, "session_id": past.session_id}
+                for past in self.device_history
+            ]
+        return data
+
+    def _to_dict(self) -> Dict[str, Any]:
         return {
             "session_id": self.session_id,
             "phase": self.phase.value,

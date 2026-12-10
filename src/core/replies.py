@@ -106,7 +106,23 @@ def _case_lines(case: CaseFile) -> List[str]:
         text = "; ".join(_clip(reported.label, 70) for reported in shown)
         earlier = len(case.reported_fixes) - len(shown)
         lines.append("- Already tried before I suggested anything: " + text + (f" (+{earlier} more)" if earlier else ""))
+    if case.device_history:
+        lines.append("- Earlier cases on this device: " + history_text(case, with_titles=False))
     return lines
+
+
+HISTORY_WORDS = {FixStatus.WORKED: "worked", FixStatus.FAILED: "did not work"}
+
+
+def history_text(case: CaseFile, with_titles: bool) -> str:
+    """The device's earlier cases (long-term memory), e.g. 'NET-02 worked (2026-12-09)'."""
+    shown = case.device_history[-3:]
+    items = []
+    for past in shown:
+        name = f"{past.fix_id} {_title(past.fix_id)}" if with_titles else past.fix_id
+        items.append(f"{name} {HISTORY_WORDS[past.status]} ({past.date})")
+    earlier = len(case.device_history) - len(shown)
+    return "; ".join(items) + (f" (+{earlier} more)" if earlier else "")
 
 
 def _noted_attempts(ctx: TurnContext) -> str:
@@ -166,6 +182,10 @@ def _suggest(action: Action, case: CaseFile, ctx: TurnContext) -> Reply:
                 f"I could not run the {result.args.get('check_type')} check because "
                 f"{result.args.get('device_id')} did not respond, so this suggestion is based on your description only."
             )
+    if case.device_history and not case.attempted_fixes:
+        # The first suggestion of the case says what the agent remembers about this device.
+        category = case.category.value if case.category else "this problem"
+        parts.append(f"Earlier {category} cases on {case.device_id}: {history_text(case, with_titles=True)}.")
     parts.append(f"Suggested fix {fix.get('fix_id')}: {fix.get('title')} (why: {fix.get('basis')}).")
     parts.extend(f"{number}. {step}" for number, step in enumerate(fix.get("steps", []), 1))
     parts.append("Please try it and tell me whether it worked.")

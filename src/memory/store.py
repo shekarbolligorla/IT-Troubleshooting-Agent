@@ -22,6 +22,7 @@ from core.types import (
     Category,
     CheckRecord,
     FixStatus,
+    PastFix,
     Phase,
     Reply,
     ReportedFix,
@@ -130,6 +131,7 @@ class MemoryStore:
         turn_count = self.conn.execute(
             "SELECT COALESCE(MAX(turn_no), 0) FROM turns WHERE session_id = ?", (session_id,)
         ).fetchone()[0]
+        history = self._device_history(session_id, row["device_id"], row["category"])
         return CaseFile(
             session_id=session_id,
             phase=Phase(row["phase"]),
@@ -142,7 +144,29 @@ class MemoryStore:
             checks=checks,
             recent_turns=recent,
             turn_count=turn_count,
+            device_history=history,
         )
+
+    def _device_history(self, session_id: str, device_id: Optional[str], category: Optional[str]) -> List[PastFix]:
+        """READ (long-term memory): fixes tried on this device for this problem type in earlier sessions.
+
+        Only fix IDs and the outcome the user reported are recalled, never the
+        earlier messages. When a fix was tried in more than one earlier
+        session, the latest outcome counts.
+        """
+        if not device_id or not category:
+            return []
+        latest: Dict[str, PastFix] = {}
+        for r in self.conn.execute(
+            "SELECT f.fix_id, f.status, s.updated_at, s.session_id FROM attempted_fixes f "
+            "JOIN sessions s ON s.session_id = f.session_id "
+            "WHERE s.device_id = ? AND s.category = ? AND s.session_id != ? AND f.status IN ('worked', 'failed') "
+            "ORDER BY f.id",
+            (device_id, category, session_id),
+        ):
+            latest.pop(r["fix_id"], None)  # re-insert, so the order follows the latest outcome
+            latest[r["fix_id"]] = PastFix(r["fix_id"], FixStatus(r["status"]), r["updated_at"][:10], r["session_id"])
+        return list(latest.values())
 
     def summary(self, session_id: str) -> Optional[Dict[str, Any]]:
         case = self.load(session_id)
