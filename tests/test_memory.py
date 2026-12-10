@@ -49,7 +49,8 @@ def test_first_clear_statement_wins(store):
     changes = store.record_facts(session_id, Facts(device_id="DEV-1002", category="printing"), 2)
     case = store.load(session_id)
     assert case.device_id == "DEV-1001" and case.category == Category.NETWORK
-    assert changes == {}
+    # The second device is not stored, but it is reported so the reply can say so.
+    assert changes == {"device_kept": {"kept": "DEV-1001", "ignored": "DEV-1002"}}
 
 
 def test_symptoms_accumulate_without_duplicates(store):

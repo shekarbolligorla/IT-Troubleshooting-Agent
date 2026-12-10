@@ -168,6 +168,11 @@ class MemoryStore:
         if facts.device_id and not case.device_id:
             self._set(session_id, "device_id", facts.device_id)
             changes["device_id"] = facts.device_id
+        elif facts.device_id and facts.device_id != case.device_id:
+            # One session covers one device. A different ID given later is not
+            # stored, but it is reported back so the reply can say so instead
+            # of ignoring the user's correction without a word.
+            changes["device_kept"] = {"kept": case.device_id, "ignored": facts.device_id}
         if facts.os and not case.os:
             self._set(session_id, "os", facts.os)
             changes["os"] = facts.os
