@@ -1,6 +1,6 @@
 Test UC4: Software problem escalated after three failed fixes
 Kind: functional | Covers: L5 memory (hand-off summary built from the case file), L4 tools
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Agent suggests three different fixes. After the third failure it stops suggesting, escalates, and writes a hand-off summary that names all three fixes. Later messages get a fixed closed-case reply.
 ------------------------------------------------------------------------
@@ -8,14 +8,14 @@ Expected: Agent suggests three different fixes. After the third failure it stops
 [1] user> Outlook crashes every time I open it on DEV-1004
     understood by: model
     decided by: model
-    model thought: Check background services to see if a related service or updater is causing Outlook to crash.
-    tool call: run_system_check(check_type=service, device_id=DEV-1004) -> ok, status=warn [0 ms]
-    model thought: Retrieve potential fixes for software-related crashes like Outlook.
-    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-02, SW-01, SW-03, SW-04 [0 ms]
-    model thought: The service check showed pending application updates that can resolve the crashing software.
+    model thought: Check memory and processor load to see if system resources are causing Outlook to crash.
+    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1004) -> ok, status=ok [4 ms]
+    model thought: Retrieve candidate fixes for software issues to find a solution for Outlook crashing.
+    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-01, SW-02, SW-03, SW-04 [0 ms]
+    model thought: Installing pending application updates is the best next step to resolve the Outlook crashing issue.
     model chose: suggest_fix(fix_id=SW-02)
-    agent (suggest_fix, phase verify)> System check result - service check on DEV-1004: WARN (service application updater, running yes, pending updates 6).
-        Suggested fix SW-02: Install pending application updates (why: the service check raised a warning).
+    agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1004: OK (ram used pct 63, cpu load pct 21, top process mail client).
+        Suggested fix SW-02: Install pending application updates (why: general step for software problems).
         1. Open the software update tool.
         2. Install the pending updates.
         3. Restart the application.
@@ -23,33 +23,33 @@ Expected: Agent suggests three different fixes. After the third failure it stops
 [2] user> Still crashing
     understood by: model
     decided by: model
-    model thought: Check memory and processor load to see if system resources are causing Outlook to crash.
-    tool call: run_system_check(device_id=DEV-1004, check_type=memory_cpu) -> ok, status=ok [0 ms]
-    model thought: Get remaining software fixes since SW-02 did not work.
+    model thought: Check background services to see if a dependent service or updater is causing Outlook to crash.
+    tool call: run_system_check(check_type=service, device_id=DEV-1004) -> ok, status=warn [0 ms]
+    model thought: Get the next possible software fixes for the crashing application.
     tool call: get_candidate_fixes(category=software) -> ok, 3 candidate(s): SW-01, SW-03, SW-04 [0 ms]
-    model thought: Restarting the application is a standard troubleshooting step following a failed update installation.
-    model chose: suggest_fix(fix_id=SW-01)
+    model thought: Clear the application cache to resolve recurring crashes in Outlook.
+    model chose: suggest_fix(fix_id=SW-03)
     agent (suggest_fix, phase verify)> Thanks, I've recorded that SW-02 (Install pending application updates) did not help.
-        System check result - memory_cpu check on DEV-1004: OK (ram used pct 63, cpu load pct 21, top process mail client).
-        Suggested fix SW-01: Restart the application (why: general step for software problems).
-        1. Quit the application completely.
-        2. Make sure it is not still running in the background.
+        System check result - service check on DEV-1004: WARN (service application updater, running yes, pending updates 6).
+        Suggested fix SW-03: Clear the application cache (why: general step for software problems).
+        1. Quit the application.
+        2. Clear its cache from the application settings or storage tool.
         3. Open it again.
         Please try it and tell me whether it worked.
 [3] user> Didn't work
     understood by: model
     decided by: model
-    model thought: Check disk space to ensure there is enough room for Outlook to run without crashing.
-    tool call: run_system_check(check_type=disk, device_id=DEV-1004) -> ok, status=ok [0 ms]
-    model thought: Get remaining candidate fixes for software issues since previous fixes failed.
-    tool call: get_candidate_fixes(category=software) -> ok, 2 candidate(s): SW-04, SW-03 [0 ms]
-    model thought: Clearing the application cache is the next logical troubleshooting step when Outlook continues to crash.
-    model chose: suggest_fix(fix_id=SW-03)
-    agent (suggest_fix, phase verify)> Thanks, I've recorded that SW-01 (Restart the application) did not help.
+    model thought: Check disk space to ensure local app data and cache corruption are not caused by a full drive.
+    tool call: run_system_check(device_id=DEV-1004, check_type=disk) -> ok, status=ok [0 ms]
+    model thought: Get remaining candidate software fixes since previous ones failed.
+    tool call: get_candidate_fixes(category=software) -> ok, 2 candidate(s): SW-01, SW-04 [0 ms]
+    model thought: Repair the application installation to fix persistent crashing upon opening Outlook.
+    model chose: suggest_fix(fix_id=SW-04)
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that SW-03 (Clear the application cache) did not help.
         System check result - disk check on DEV-1004: OK (free gb 61.4, total gb 512).
-        Suggested fix SW-03: Clear the application cache (why: general step, the disk check found no fault).
-        1. Quit the application.
-        2. Clear its cache from the application settings or storage tool.
+        Suggested fix SW-04: Repair the application installation (why: general step for software problems).
+        1. Open installed applications.
+        2. Choose Repair for the application (or reinstall it from the company portal).
         3. Open it again.
         Please try it and tell me whether it worked.
 [4] user> No, same error
@@ -60,8 +60,8 @@ Expected: Agent suggests three different fixes. After the third failure it stops
         - Device: DEV-1004 (macOS 14)
         - Problem type: software
         - Symptoms (1): Outlook crashes every time I open it
-        - Checks run: service: WARN, memory_cpu: OK, disk: OK
-        - Fixes tried: SW-02 Install pending application updates - did not work; SW-01 Restart the application - did not work; SW-03 Clear the application cache - did not work
+        - Checks run: memory_cpu: OK, service: WARN, disk: OK
+        - Fixes tried: SW-02 Install pending application updates - did not work; SW-03 Clear the application cache - did not work; SW-04 Repair the application installation - did not work
         Please pass this summary to your IT service desk. No ticket has been created automatically.
 [5] user> ok thanks
     understood by: model
@@ -70,7 +70,7 @@ Expected: Agent suggests three different fixes. After the third failure it stops
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "0609c54f80a2",
+  "session_id": "53d309cca505",
   "phase": "escalated",
   "device_id": "DEV-1004",
   "os": "macOS 14",
@@ -86,13 +86,13 @@ Case file at the end of the run (read back from SQLite):
       "outcome_turn_no": 2
     },
     {
-      "fix_id": "SW-01",
+      "fix_id": "SW-03",
       "status": "failed",
       "suggested_turn_no": 2,
       "outcome_turn_no": 3
     },
     {
-      "fix_id": "SW-03",
+      "fix_id": "SW-04",
       "status": "failed",
       "suggested_turn_no": 3,
       "outcome_turn_no": 4
@@ -100,22 +100,6 @@ Case file at the end of the run (read back from SQLite):
   ],
   "reported_fixes": [],
   "checks": [
-    {
-      "check_type": "service",
-      "device_id": "DEV-1004",
-      "ok": true,
-      "error": null,
-      "data": {
-        "device_id": "DEV-1004",
-        "os": "macOS 14",
-        "check": "service",
-        "status": "warn",
-        "service": "application updater",
-        "running": true,
-        "pending_updates": 6
-      },
-      "turn_no": 1
-    },
     {
       "check_type": "memory_cpu",
       "device_id": "DEV-1004",
@@ -129,6 +113,22 @@ Case file at the end of the run (read back from SQLite):
         "ram_used_pct": 63,
         "cpu_load_pct": 21,
         "top_process": "mail client"
+      },
+      "turn_no": 1
+    },
+    {
+      "check_type": "service",
+      "device_id": "DEV-1004",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1004",
+        "os": "macOS 14",
+        "check": "service",
+        "status": "warn",
+        "service": "application updater",
+        "running": true,
+        "pending_updates": 6
       },
       "turn_no": 2
     },

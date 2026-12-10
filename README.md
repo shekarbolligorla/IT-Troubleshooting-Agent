@@ -48,18 +48,24 @@ the model fails, rules make the same choices, so the agent always works without 
 
 ### Measurable success criteria
 
-Results are from the runs recorded in `evidence/` (rules only) and `evidence/model_mode/` (live model).
+Results are from the runs recorded in `evidence/` (rules only) and `evidence/model_mode/` (live model,
+2026-12-10). The earlier live run of 2026-12-09, made before the device-correction, memory, privacy
+and retry changes, is kept in the repository history (`evidence/model_mode/` at commit `1a0bae7`).
 
-| Criterion | Target | Rules only | Live model |
-|---|---|---|---|
-| Use cases that end in the expected phase with every check met | 6 of 6 | 6 of 6 | 6 of 6 |
-| Fixes suggested twice in one case | 0 | 0 | 0 |
-| Fixes the user reported as already tried that were suggested anyway | 0 | 0 | 0 |
-| Invalid inputs or invalid tool arguments that changed stored state | 0 | 0 | 0 |
-| Turns from a complete first message to a fix suggestion | 1 | 1 | 1 |
-| Turns with a real choice in which the model chose the tools and the fix | all, unless the provider fails | not applicable | 17 of 17 |
-| Average time for one turn | under 3 seconds | 0.002 seconds | 2.3 seconds |
-| Average time for a turn in which the model chose a fix | under 5 seconds | not applicable | 3.3 seconds |
+| Criterion | Target | Rules only | Live model, 2026-12-09 | Live model, 2026-12-10 |
+|---|---|---|---|---|
+| Use cases that end in the expected phase with every check met | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 |
+| Fixes suggested twice in one case | 0 | 0 | 0 | 0 |
+| Fixes the user reported as already tried that were suggested anyway | 0 | 0 | 0 | 0 |
+| Invalid inputs or invalid tool arguments that changed stored state | 0 | 0 | 0 | 0 |
+| Turns from a complete first message to a fix suggestion | 1 | 1 | 1 | 1 |
+| Turns with a real choice in which the model chose the tools and the fix | all, unless the provider fails | not applicable | 17 of 17 | 16 of 17 (the provider timed out once and the rules finished that turn) |
+| Average time for one turn | under 3 seconds | 0.002 seconds | 2.3 seconds | 5.1 seconds (missed) |
+| Average time for a turn in which the model chose a fix | under 5 seconds | not applicable | 3.3 seconds | 6.4 seconds (missed) |
+
+The two live runs made the same 64 model calls with almost the same number of tokens. The difference
+in time is the provider's response time: 1.2 seconds per model call on 2026-12-09 and 2.6 seconds on
+2026-12-10. The time targets were met in the first run and missed in the second.
 
 The use-case table in the assignment's columns is generated at `evidence/use_cases.md`.
 
@@ -371,19 +377,29 @@ Choosing the steps (step 5), only in the diagnose and suggest phases:
 
 Only the user's message and the synthetic case details are sent to the provider.
 
-Model mode was run live on 2026-12-09 against Google AI Studio with `gemini-flash-lite-latest`, the
-model reading every message and choosing the tools. The results are in `evidence/model_mode/`:
-all ten scenarios
-passed. Of the 33 saved turns, 17 had a real choice to make and the model made all 17; in the
-other 16 only one step was possible. In 7 of the 17 the model chose a different check or fix from
-the rules, each time with a stated reason: for a laptop that is slow to start, for example, it
-suggested disabling startup programs rather than closing browser tabs. Three of its tool calls
-failed with the errors those scenarios are built to trigger (an unknown device, a device that does
-not answer, a malformed ID), and each was handled as designed. The model read 32 of the 33
-messages; for one, the provider answered 503 and the rules read it instead. A turn took 2.3 seconds
-on average (4.2 at most), and a turn in which the model chose a fix took 3.3 seconds, with about
-three model calls. The whole run used 64 model calls, 49,772 input tokens and 4,363 output tokens:
-about 1,500 input and 130 output tokens a turn. To repeat it:
+Model mode was run live twice against Google AI Studio with `gemini-flash-lite-latest`, the model
+reading every message and choosing the tools. Both runs passed all ten scenarios. The latest run, on
+2026-12-10 with the current code, is in `evidence/model_mode/`. The run of 2026-12-09, made before the
+device-correction, memory, privacy and retry changes, is in the repository history at commit `1a0bae7`.
+
+| | 2026-12-09 | 2026-12-10 |
+|---|---|---|
+| Scenarios passed | 10 of 10 | 10 of 10 |
+| Saved turns with a real choice, decided by the model (the others had only one possible step) | 17 of 17 | 16 of 17; on one the provider timed out and the rules finished the turn |
+| Of those, turns where the model chose a different check or fix from the rules | 7 | 8 |
+| Messages read by the model | 32 of 33; the provider answered 503 once and the rules read that message | 33 of 33 |
+| Model calls retried after a temporary failure | retries did not exist yet | 1, which then succeeded |
+| Tool calls that failed with the error the scenario is built to trigger | 3 | 3 |
+| Average time for a turn (slowest) | 2.3 s (4.2 s) | 5.1 s (13.0 s) |
+| Average time for a turn in which the model chose a fix (about three model calls) | 3.3 s | 6.4 s |
+| Model calls; input and output tokens | 64; 49,772 and 4,363 | 64; 48,697 and 4,306 |
+| Average time per model call | 1.2 s | 2.6 s |
+
+Each different choice came with a stated reason. In both runs, for a laptop that is slow to start, the
+model suggested disabling startup programs rather than closing browser tabs. The three failed tool
+calls are an unknown device, a device that does not answer and a malformed ID, and each was handled as
+designed. The two runs did the same work, about 1,500 input and 130 output tokens a turn; the second was
+slower because each call to the provider took about twice as long. To repeat it:
 
 ```
 python run.py scenarios --out evidence/model_mode --pause 12
@@ -404,7 +420,7 @@ which need no key.
 | `evidence/turn_log.jsonl` | One JSON line per turn: extracted facts, decider, model steps, action, tool calls, model calls and tokens, timing |
 | `evidence/pytest_output.txt` | Output of `python -m pytest -v` |
 
-The same files exist under `evidence/model_mode/` for the live model run.
+The same files exist under `evidence/model_mode/` for the latest live model run (2026-12-10).
 
 Scenario results from the last runs:
 
@@ -478,8 +494,10 @@ These are observed behaviours of the current build.
 - **The model decides only during diagnosis.** It chooses checks and fixes; asking for missing details,
   asking whether a fix worked, closing and escalating stay with the rules, because only one step is
   possible there. It never writes the reply text.
-- **Model turns are slower.** A turn in which the model chooses a fix needs about three model calls in
-  all. In the live run such a turn took 3.3 seconds on average and 4.2 at most.
+- **Model turns are slower, and their speed depends on the provider.** A turn in which the model
+  chooses a fix needs about three model calls in all. Such a turn took 3.3 seconds on average in the
+  live run of 2026-12-09 and 6.4 seconds on 2026-12-10, when each provider call took about twice as
+  long; the slowest turn took 13 seconds. On the second day the time targets in section 1 were missed.
 - **Escalation is a summary.** No ticket is created in any real system.
 - **Single-user demo.** Turns are handled one at a time across all sessions, so a slow model call
   makes other sessions wait. There is no authentication.

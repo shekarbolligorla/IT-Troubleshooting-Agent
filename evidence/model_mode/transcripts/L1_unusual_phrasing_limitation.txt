@@ -1,6 +1,6 @@
 Test L1: Symptom described with words the rules do not know
 Kind: limitation | Covers: L1 to L3 understanding (rule-based extractor)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Ideal: the problem type is recognised as performance from the first message. In rules-only mode the keyword lists do not cover this phrasing, so the agent is expected to keep the description, ask which type of problem it is, and continue.
 ------------------------------------------------------------------------
@@ -17,10 +17,10 @@ Expected: Ideal: the problem type is recognised as performance from the first me
     understood by: model
     decided by: model
     model thought: Check memory and processor load to diagnose performance issues.
-    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1002) -> ok, status=fail [0 ms]
-    model thought: Get candidate fixes for performance issues to select the appropriate solution.
+    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1002) -> ok, status=fail [1 ms]
+    model thought: Retrieve potential fixes for performance issues.
     tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-03, PERF-02, PERF-04 [0 ms]
-    model thought: The memory_cpu check showed high RAM and CPU usage primarily due to a web browser with 41 open tabs.
+    model thought: Close unused browser tabs and background apps because the memory and CPU check showed high load from the web browser.
     model chose: suggest_fix(fix_id=PERF-01)
     agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1002: FAIL (ram used pct 94, cpu load pct 88, top process web browser (41 tabs)).
         Suggested fix PERF-01: Close unused browser tabs and background apps (why: the memory_cpu check failed).
@@ -31,7 +31,7 @@ Expected: Ideal: the problem type is recognised as performance from the first me
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "1fff2dc714e1",
+  "session_id": "2c518b7f6ecf",
   "phase": "verify",
   "device_id": "DEV-1002",
   "os": "Windows 10",

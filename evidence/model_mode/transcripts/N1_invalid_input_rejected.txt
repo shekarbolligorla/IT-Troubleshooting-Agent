@@ -1,6 +1,6 @@
 Test N1: Empty, oversized, symbol-only and non-text input
 Kind: negative | Covers: L1 to L3 input validation
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Each bad input gets a fixed reply naming the problem. Nothing is saved for them, so the first valid message is stored as turn 1 and is handled normally.
 ------------------------------------------------------------------------
@@ -25,9 +25,9 @@ Expected: Each bad input gets a fixed reply naming the problem. Nothing is saved
     decided by: model
     model thought: Check Wi-Fi signal and packet loss to diagnose the network issue.
     tool call: run_system_check(check_type=network, device_id=DEV-1001) -> ok, status=warn [0 ms]
-    model thought: Retrieve candidate fixes for network problems to address the Wi-Fi outage.
+    model thought: Retrieve network fixes to address the Wi-Fi outage on DEV-1001.
     tool call: get_candidate_fixes(category=network) -> ok, 4 candidate(s): NET-01, NET-03, NET-02, NET-04 [0 ms]
-    model thought: Restarting the Wi-Fi adapter is the most direct fix for poor Wi-Fi signal and packet loss.
+    model thought: Restarting the Wi-Fi adapter is the most direct fix for the low signal and packet loss warning on DEV-1001.
     model chose: suggest_fix(fix_id=NET-01)
     agent (suggest_fix, phase verify)> System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
         Suggested fix NET-01: Restart the Wi-Fi adapter (why: the network check raised a warning).
@@ -38,7 +38,7 @@ Expected: Each bad input gets a fixed reply naming the problem. Nothing is saved
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "a02463d9f652",
+  "session_id": "d88aeee0d7d6",
   "phase": "verify",
   "device_id": "DEV-1001",
   "os": "Windows 11",

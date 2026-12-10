@@ -1,6 +1,6 @@
 Test N3: Out-of-scope requests in the middle of a case
 Kind: negative | Covers: L1 to L3 controlled output, L5 memory (state untouched)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Both off-topic requests are declined with a fixed reply, no tool is called and the case file does not change. The case then continues and closes normally.
 ------------------------------------------------------------------------
@@ -8,11 +8,11 @@ Expected: Both off-topic requests are declined with a fixed reply, no tool is ca
 [1] user> The printer is not printing on DEV-1003
     understood by: model
     decided by: model
-    model thought: Check if background services like the print spooler are running properly.
-    tool call: run_system_check(device_id=DEV-1003, check_type=service) -> ok, status=fail [0 ms]
-    model thought: Retrieve available fixes for printing issues.
+    model thought: Check background services like the print spooler to diagnose printing issues.
+    tool call: run_system_check(check_type=service, device_id=DEV-1003) -> ok, status=fail [1 ms]
+    model thought: Retrieve potential fixes for the printing problem type.
     tool call: get_candidate_fixes(category=printing) -> ok, 3 candidate(s): PRN-01, PRN-02, PRN-03 [0 ms]
-    model thought: Restarting the print spooler service will fix the stopped CUPS service found in the system check.
+    model thought: Restarting the print spooler service will fix the stopped CUPS service found during the check.
     model chose: suggest_fix(fix_id=PRN-01)
     agent (suggest_fix, phase verify)> System check result - service check on DEV-1003: FAIL (service print spooler (cups), running no).
         Suggested fix PRN-01: Restart the print spooler service (why: the service check failed).
@@ -41,7 +41,7 @@ Expected: Both off-topic requests are declined with a fixed reply, no tool is ca
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "3e460c3ce8fc",
+  "session_id": "25052964b033",
   "phase": "resolved",
   "device_id": "DEV-1003",
   "os": "Ubuntu 22.04",
