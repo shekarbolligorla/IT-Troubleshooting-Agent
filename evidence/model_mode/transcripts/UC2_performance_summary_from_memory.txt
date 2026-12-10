@@ -1,0 +1,149 @@
+Test UC2: Performance problem with a 'what have we tried' question
+Kind: functional | Covers: L5 memory (summary answered from the case file), L4 tools
+Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Agent diagnoses from one message and suggests a performance fix, then a different one after a failure. Asked what has been tried, it lists both fixes with their status from memory and calls no tool. It then suggests a third, different fix and closes the case when it works. With the rules deciding: PERF-01, then PERF-03, then PERF-02.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> My desktop DEV-1002 is really slow and freezes when I open spreadsheets
+    understood by: model
+    decided by: model
+    model thought: Check memory and processor load to diagnose the performance and freezing issues.
+    tool call: run_system_check(device_id=DEV-1002, check_type=memory_cpu) -> ok, status=fail [0 ms]
+    model thought: Retrieve potential fixes for performance issues on the device.
+    tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-03, PERF-02, PERF-04 [0 ms]
+    model thought: Close unused browser tabs and background apps to address the high memory and CPU usage found in the system check.
+    model chose: suggest_fix(fix_id=PERF-01)
+    agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1002: FAIL (ram used pct 94, cpu load pct 88, top process web browser (41 tabs)).
+        Suggested fix PERF-01: Close unused browser tabs and background apps (why: the memory_cpu check failed).
+        1. Close browser tabs you are not using.
+        2. Quit applications you do not need right now.
+        3. Check whether the device responds faster.
+        Please try it and tell me whether it worked.
+[2] user> That didn't help, it's still slow
+    understood by: model
+    decided by: model
+    model thought: Check disk space and health to see if performance issues are related to disk I/O.
+    tool call: run_system_check(device_id=DEV-1002, check_type=disk) -> ok, status=warn [0 ms]
+    model thought: Get the next set of potential performance fixes since PERF-01 failed.
+    tool call: get_candidate_fixes(category=performance) -> ok, 3 candidate(s): PERF-03, PERF-02, PERF-04 [0 ms]
+    model thought: The disk check showed critically low free space, so freeing up disk space is the best next fix to suggest.
+    model chose: suggest_fix(fix_id=PERF-02)
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that PERF-01 (Close unused browser tabs and background apps) did not help.
+        System check result - disk check on DEV-1002: WARN (free gb 3.1, total gb 256).
+        Suggested fix PERF-02: Free up disk space with the cleanup tool (why: the disk check raised a warning).
+        1. Open the built-in disk cleanup or storage tool.
+        2. Remove temporary files and empty the recycle bin.
+        3. Aim for at least 10 GB free.
+        Please try it and tell me whether it worked.
+[3] user> What have we tried so far?
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (summarise_case, phase verify)> Here is what I have on this case so far:
+        - Device: DEV-1002 (Windows 10)
+        - Problem type: performance
+        - Symptoms (2): desktop is really slow; freezes when opening spreadsheets
+        - Checks run: memory_cpu: FAIL, disk: WARN
+        - Fixes tried: PERF-01 Close unused browser tabs and background apps - did not work; PERF-02 Free up disk space with the cleanup tool - waiting for your result
+        - Status: verify
+        Next: tell me whether PERF-02 (Free up disk space with the cleanup tool) worked.
+[4] user> No luck with that either
+    understood by: model
+    decided by: model
+    model thought: Retrieve remaining performance fixes since PERF-01 and PERF-02 failed.
+    tool call: get_candidate_fixes(category=performance) -> ok, 2 candidate(s): PERF-03, PERF-04 [0 ms]
+    model thought: Disable unneeded startup programs to reduce system load.
+    model chose: suggest_fix(fix_id=PERF-03)
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that PERF-02 (Free up disk space with the cleanup tool) did not help.
+        Suggested fix PERF-03: Disable unneeded startup programs (why: the memory_cpu check failed).
+        1. Open the startup apps list.
+        2. Disable programs you do not need at sign-in.
+        3. Restart the device.
+        Please try it and tell me whether it worked.
+[5] user> That worked, it's much faster now
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (close, phase resolved)> Good to hear. I've recorded that PERF-03 (Disable unneeded startup programs) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1002 (Windows 10)
+        - Problem type: performance
+        - Symptoms (2): desktop is really slow; freezes when opening spreadsheets
+        - Checks run: memory_cpu: FAIL, disk: WARN
+        - Fixes tried: PERF-01 Close unused browser tabs and background apps - did not work; PERF-02 Free up disk space with the cleanup tool - did not work; PERF-03 Disable unneeded startup programs - worked
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "305e185c0c39",
+  "phase": "resolved",
+  "device_id": "DEV-1002",
+  "os": "Windows 10",
+  "category": "performance",
+  "symptoms": [
+    "desktop is really slow",
+    "freezes when opening spreadsheets"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "PERF-01",
+      "status": "failed",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": 2
+    },
+    {
+      "fix_id": "PERF-02",
+      "status": "failed",
+      "suggested_turn_no": 2,
+      "outcome_turn_no": 4
+    },
+    {
+      "fix_id": "PERF-03",
+      "status": "worked",
+      "suggested_turn_no": 4,
+      "outcome_turn_no": 5
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "memory_cpu",
+      "device_id": "DEV-1002",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1002",
+        "os": "Windows 10",
+        "check": "memory_cpu",
+        "status": "fail",
+        "ram_used_pct": 94,
+        "cpu_load_pct": 88,
+        "top_process": "web browser (41 tabs)"
+      },
+      "turn_no": 1
+    },
+    {
+      "check_type": "disk",
+      "device_id": "DEV-1002",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1002",
+        "os": "Windows 10",
+        "check": "disk",
+        "status": "warn",
+        "free_gb": 3.1,
+        "total_gb": 256
+      },
+      "turn_no": 2
+    }
+  ],
+  "turn_count": 5
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] Turn 1 runs a system check and suggests a performance fix without asking anything
+  [SKIP] Turn 1 runs the memory_cpu check and suggests PERF-01 without asking anything (names the rules' exact choice; the model chose for itself)
+  [PASS] Turn 3 is answered from memory: summary action, no tool call, no state change
+  [PASS] The summary names the first fix as failed and the second as waiting
+  [PASS] Three different fixes are suggested in total
+  [PASS] Case ends resolved after two failed fixes
+Result: PASS

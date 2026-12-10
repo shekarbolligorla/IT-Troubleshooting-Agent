@@ -1,0 +1,124 @@
+Test UC1: Network problem solved over several turns
+Kind: functional | Covers: L4 tools (two system checks, fix lookup), L5 memory (device, symptoms, tried fixes)
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Agent collects the symptom and then the device, runs a system check and suggests a network fix. When that fails it suggests a different fix. It stores a symptom added mid-way, never repeats a fix, and closes the case when the user confirms. With the rules deciding: the network check and NET-01, then the dns check and NET-02.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> Hi, the wifi on my laptop keeps dropping every few minutes
+    understood by: rules
+    decided by: rules
+    agent (ask_question, phase intake)> Thanks, I've noted that. Which device is this on? Please give its ID in the form DEV-1234.
+[2] user> It's DEV-1001, running Windows 11
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1001, check_type=network) -> ok, status=warn [2 ms]
+    tool call: get_candidate_fixes(category=network) -> ok, 4 candidate(s): NET-01, NET-03, NET-02, NET-04 [0 ms]
+    agent (suggest_fix, phase verify)> System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
+        Suggested fix NET-01: Restart the Wi-Fi adapter (why: the network check raised a warning).
+        1. Turn Wi-Fi off from the system tray or menu bar.
+        2. Wait 10 seconds.
+        3. Turn Wi-Fi back on and reconnect.
+        Please try it and tell me whether it worked.
+[3] user> I tried that but it still drops
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1001, check_type=dns) -> ok, status=fail [0 ms]
+    tool call: get_candidate_fixes(category=network) -> ok, 3 candidate(s): NET-02, NET-04, NET-03 [0 ms]
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that NET-01 (Restart the Wi-Fi adapter) did not help.
+        System check result - dns check on DEV-1001: FAIL (resolver 10.0.0.53, lookup ok no).
+        Suggested fix NET-02: Flush the DNS cache (why: the dns check failed).
+        1. Open a terminal or command prompt.
+        2. Run the DNS flush command for your system (Windows: ipconfig /flushdns).
+        3. Reload the page that failed.
+        Please try it and tell me whether it worked.
+[4] user> Also web pages say server not found
+    understood by: rules
+    decided by: rules
+    agent (ask_question, phase verify)> I've added that to the case. Did "Flush the DNS cache" (NET-02) solve the problem? Please tell me whether it worked or not.
+[5] user> Yes, that worked, pages load now
+    understood by: rules
+    decided by: rules
+    agent (close, phase resolved)> Good to hear. I've recorded that NET-02 (Flush the DNS cache) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1001 (Windows 11)
+        - Problem type: network
+        - Symptoms (2): the wifi on my laptop keeps dropping every few minutes; Also web pages say server not found
+        - Checks run: network: WARN, dns: FAIL
+        - Fixes tried: NET-01 Restart the Wi-Fi adapter - did not work; NET-02 Flush the DNS cache - worked
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "3c587cb0ff8f",
+  "phase": "resolved",
+  "device_id": "DEV-1001",
+  "os": "Windows 11",
+  "category": "network",
+  "symptoms": [
+    "the wifi on my laptop keeps dropping every few minutes",
+    "Also web pages say server not found"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "NET-01",
+      "status": "failed",
+      "suggested_turn_no": 2,
+      "outcome_turn_no": 3
+    },
+    {
+      "fix_id": "NET-02",
+      "status": "worked",
+      "suggested_turn_no": 3,
+      "outcome_turn_no": 5
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "network",
+      "device_id": "DEV-1001",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1001",
+        "os": "Windows 11",
+        "check": "network",
+        "status": "warn",
+        "wifi_signal_pct": 38,
+        "packet_loss_pct": 12,
+        "gateway_reachable": true
+      },
+      "turn_no": 2
+    },
+    {
+      "check_type": "dns",
+      "device_id": "DEV-1001",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1001",
+        "os": "Windows 11",
+        "check": "dns",
+        "status": "fail",
+        "resolver": "10.0.0.53",
+        "lookup_ok": false
+      },
+      "turn_no": 3
+    }
+  ],
+  "turn_count": 5
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] Turn 1 asks for the device and calls no tool
+  [PASS] Turn 2 runs a system check on DEV-1001 and suggests a network fix
+  [PASS] Turn 2 runs the network check on DEV-1001 and suggests NET-01
+  [PASS] Turn 3 suggests a different network fix
+  [PASS] Turn 3 runs the dns check and suggests NET-02
+  [PASS] No fix is suggested twice
+  [PASS] The symptom added in turn 4 is stored and the pending fix is kept
+  [PASS] Reports on the fix (turns 3 and 5) are not stored as new symptoms
+  [PASS] Case ends resolved: the first fix failed and the second worked
+  [PASS] Case ends resolved with NET-01 failed and NET-02 worked
+  [PASS] Every system check uses the device remembered from turn 2
+Result: PASS

@@ -1,0 +1,102 @@
+Test UC6: User has already tried two fixes on their own
+Kind: functional | Covers: L5 memory (fixes the user reports), L4 tools (the fix lookup excludes them)
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Agent stores both earlier attempts. It matches the adapter restart to catalogue fix NET-01 and never suggests it, so its first suggestion is a different fix. The summary lists the earlier attempts, including the router restart, which is not a catalogue fix.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> The wifi keeps dropping on DEV-1001. I already restarted the wifi adapter and the router.
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1001, check_type=network) -> ok, status=warn [0 ms]
+    tool call: get_candidate_fixes(category=network) -> ok, 3 candidate(s): NET-03, NET-02, NET-04 [0 ms]
+    agent (suggest_fix, phase verify)> Noted that you already tried: NET-01 Restart the Wi-Fi adapter; Restarted the router or modem. I won't suggest that again.
+        System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
+        Suggested fix NET-03: Forget and rejoin the Wi-Fi network (why: the network check raised a warning).
+        1. Open the list of saved Wi-Fi networks.
+        2. Forget the office network.
+        3. Join it again and enter your credentials.
+        Please try it and tell me whether it worked.
+[2] user> What have we tried so far?
+    understood by: rules
+    decided by: rules
+    agent (summarise_case, phase verify)> Here is what I have on this case so far:
+        - Device: DEV-1001 (Windows 11)
+        - Problem type: network
+        - Symptoms (1): The wifi keeps dropping on DEV-1001
+        - Checks run: network: WARN
+        - Fixes tried: NET-03 Forget and rejoin the Wi-Fi network - waiting for your result
+        - Already tried before I suggested anything: NET-01 Restart the Wi-Fi adapter; Restarted the router or modem
+        - Status: verify
+        Next: tell me whether NET-03 (Forget and rejoin the Wi-Fi network) worked.
+[3] user> That worked
+    understood by: rules
+    decided by: rules
+    agent (close, phase resolved)> Good to hear. I've recorded that NET-03 (Forget and rejoin the Wi-Fi network) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1001 (Windows 11)
+        - Problem type: network
+        - Symptoms (1): The wifi keeps dropping on DEV-1001
+        - Checks run: network: WARN
+        - Fixes tried: NET-03 Forget and rejoin the Wi-Fi network - worked
+        - Already tried before I suggested anything: NET-01 Restart the Wi-Fi adapter; Restarted the router or modem
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "62872fd5ec60",
+  "phase": "resolved",
+  "device_id": "DEV-1001",
+  "os": "Windows 11",
+  "category": "network",
+  "symptoms": [
+    "The wifi keeps dropping on DEV-1001"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "NET-03",
+      "status": "worked",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": 3
+    }
+  ],
+  "reported_fixes": [
+    {
+      "label": "NET-01 Restart the Wi-Fi adapter",
+      "fix_id": "NET-01",
+      "turn_no": 1
+    },
+    {
+      "label": "Restarted the router or modem",
+      "fix_id": null,
+      "turn_no": 1
+    }
+  ],
+  "checks": [
+    {
+      "check_type": "network",
+      "device_id": "DEV-1001",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1001",
+        "os": "Windows 11",
+        "check": "network",
+        "status": "warn",
+        "wifi_signal_pct": 38,
+        "packet_loss_pct": 12,
+        "gateway_reachable": true
+      },
+      "turn_no": 1
+    }
+  ],
+  "turn_count": 3
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] Both earlier attempts are stored, and the adapter restart is matched to NET-01
+  [PASS] NET-01 is left out of the fix lookup and a different fix is suggested
+  [PASS] The reply acknowledges what the user already tried
+  [PASS] The summary lists the earlier attempts from memory, with no tool call
+  [PASS] NET-01 is never suggested
+  [PASS] Case ends resolved
+Result: PASS

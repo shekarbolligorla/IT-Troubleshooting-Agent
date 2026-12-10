@@ -1,0 +1,76 @@
+Test L1: Symptom described with words the rules do not know
+Kind: limitation | Covers: L1 to L3 understanding (rule-based extractor)
+Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Ideal: the problem type is recognised as performance from the first message. In rules-only mode the keyword lists do not cover this phrasing, so the agent is expected to keep the description, ask which type of problem it is, and continue.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> My machine takes ages to do anything since yesterday
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (ask_question, phase intake)> Thanks, I've noted that. Which device is this on? Please give its ID in the form DEV-1234.
+[2] user> performance
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (ask_question, phase intake)> Which device is this on? Please give its ID in the form DEV-1234.
+[3] user> DEV-1002
+    understood by: model
+    decided by: model
+    model thought: Check memory and processor load to diagnose performance issues.
+    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1002) -> ok, status=fail [0 ms]
+    model thought: Get candidate fixes for performance issues to select the appropriate solution.
+    tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-03, PERF-02, PERF-04 [0 ms]
+    model thought: The memory_cpu check showed high RAM and CPU usage primarily due to a web browser with 41 open tabs.
+    model chose: suggest_fix(fix_id=PERF-01)
+    agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1002: FAIL (ram used pct 94, cpu load pct 88, top process web browser (41 tabs)).
+        Suggested fix PERF-01: Close unused browser tabs and background apps (why: the memory_cpu check failed).
+        1. Close browser tabs you are not using.
+        2. Quit applications you do not need right now.
+        3. Check whether the device responds faster.
+        Please try it and tell me whether it worked.
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "1fff2dc714e1",
+  "phase": "verify",
+  "device_id": "DEV-1002",
+  "os": "Windows 10",
+  "category": "performance",
+  "symptoms": [
+    "takes ages to do anything since yesterday"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "PERF-01",
+      "status": "pending",
+      "suggested_turn_no": 3,
+      "outcome_turn_no": null
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "memory_cpu",
+      "device_id": "DEV-1002",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1002",
+        "os": "Windows 10",
+        "check": "memory_cpu",
+        "status": "fail",
+        "ram_used_pct": 94,
+        "cpu_load_pct": 88,
+        "top_process": "web browser (41 tabs)"
+      },
+      "turn_no": 3
+    }
+  ],
+  "turn_count": 3
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] IDEAL: problem type recognised as performance from the first message
+  [PASS] The description is kept as a symptom even though it was not classified
+  [PASS] The agent reaches a fix suggestion by the end
+Result: PASS
