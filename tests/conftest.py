@@ -24,6 +24,21 @@ def isolated_settings(monkeypatch, tmp_path):
     monkeypatch.setenv("HELPDESK_TURN_LOG", str(tmp_path / "turn_log.jsonl"))
 
 
+@pytest.fixture(autouse=True)
+def fresh_model_breaker(monkeypatch):
+    """The circuit breaker lives for the whole process, so every test starts with it closed.
+
+    Retry waits are skipped to keep the suite fast; test_model_reliability.py
+    checks the waits that would have been made.
+    """
+    from extract import model_client
+
+    model_client.BREAKER.reset()
+    monkeypatch.setattr(model_client, "_sleep", lambda seconds: None)
+    yield
+    model_client.BREAKER.reset()
+
+
 @pytest.fixture
 def orchestrator(tmp_path):
     from core.orchestrator import Orchestrator

@@ -17,9 +17,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+import config
 from core import replies
 from core.orchestrator import Orchestrator, UnknownSessionError
-from extract import extractor
+from extract import extractor, model_client
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -91,7 +92,11 @@ def create_app(orchestrator: Optional[Orchestrator] = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> Dict[str, str]:
-        return {"status": "ok", "mode": extractor.mode_label()}
+        body = {"status": "ok", "mode": extractor.mode_label()}
+        if config.model_settings() is not None:
+            # closed: the model is used; open: paused after repeated failures; half-open: next call is a trial.
+            body["model_circuit"] = model_client.BREAKER.state()
+        return body
 
     @app.post("/sessions", response_model=SessionResponse)
     def start_session() -> SessionResponse:
