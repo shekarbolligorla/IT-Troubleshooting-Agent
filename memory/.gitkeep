@@ -1,1 +1,0 @@
-The API creates session.db here on first startup; runtime session data is ignored by Git.

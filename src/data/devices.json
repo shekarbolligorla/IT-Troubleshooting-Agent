@@ -1,0 +1,63 @@
+{
+  "_comment": "Synthetic devices for the mock system check. No real machine, user or network is described here.",
+  "DEV-1001": {
+    "label": "Windows 11 laptop with a DNS fault",
+    "os": "Windows 11",
+    "offline": false,
+    "checks": {
+      "network": {"status": "warn", "wifi_signal_pct": 38, "packet_loss_pct": 12, "gateway_reachable": true},
+      "dns": {"status": "fail", "resolver": "10.0.0.53", "lookup_ok": false},
+      "disk": {"status": "ok", "free_gb": 142.5, "total_gb": 512},
+      "memory_cpu": {"status": "ok", "ram_used_pct": 46, "cpu_load_pct": 12, "top_process": "idle"},
+      "service": {"status": "ok", "service": "none flagged", "running": true}
+    }
+  },
+  "DEV-1002": {
+    "label": "Windows 10 desktop that is short of memory and disk space",
+    "os": "Windows 10",
+    "offline": false,
+    "checks": {
+      "network": {"status": "ok", "wifi_signal_pct": 91, "packet_loss_pct": 0, "gateway_reachable": true},
+      "dns": {"status": "ok", "resolver": "10.0.0.53", "lookup_ok": true},
+      "disk": {"status": "warn", "free_gb": 3.1, "total_gb": 256},
+      "memory_cpu": {"status": "fail", "ram_used_pct": 94, "cpu_load_pct": 88, "top_process": "web browser (41 tabs)"},
+      "service": {"status": "ok", "service": "none flagged", "running": true}
+    }
+  },
+  "DEV-1003": {
+    "label": "Ubuntu laptop with a stopped print spooler",
+    "os": "Ubuntu 22.04",
+    "offline": false,
+    "checks": {
+      "network": {"status": "ok", "wifi_signal_pct": 84, "packet_loss_pct": 0, "gateway_reachable": true},
+      "dns": {"status": "ok", "resolver": "10.0.0.53", "lookup_ok": true},
+      "disk": {"status": "ok", "free_gb": 88.0, "total_gb": 256},
+      "memory_cpu": {"status": "ok", "ram_used_pct": 51, "cpu_load_pct": 9, "top_process": "idle"},
+      "service": {"status": "fail", "service": "print spooler (cups)", "running": false}
+    }
+  },
+  "DEV-1004": {
+    "label": "macOS laptop with pending application updates",
+    "os": "macOS 14",
+    "offline": false,
+    "checks": {
+      "network": {"status": "ok", "wifi_signal_pct": 77, "packet_loss_pct": 0, "gateway_reachable": true},
+      "dns": {"status": "ok", "resolver": "10.0.0.53", "lookup_ok": true},
+      "disk": {"status": "ok", "free_gb": 61.4, "total_gb": 512},
+      "memory_cpu": {"status": "ok", "ram_used_pct": 63, "cpu_load_pct": 21, "top_process": "mail client"},
+      "service": {"status": "warn", "service": "application updater", "running": true, "pending_updates": 6}
+    }
+  },
+  "DEV-1005": {
+    "label": "Windows 11 laptop that does not answer checks (simulated timeout)",
+    "os": "Windows 11",
+    "offline": true,
+    "checks": {
+      "network": {"status": "ok", "wifi_signal_pct": 80, "packet_loss_pct": 0, "gateway_reachable": true},
+      "dns": {"status": "ok", "resolver": "10.0.0.53", "lookup_ok": true},
+      "disk": {"status": "ok", "free_gb": 120.0, "total_gb": 512},
+      "memory_cpu": {"status": "ok", "ram_used_pct": 40, "cpu_load_pct": 10, "top_process": "idle"},
+      "service": {"status": "ok", "service": "none flagged", "running": true}
+    }
+  }
+}

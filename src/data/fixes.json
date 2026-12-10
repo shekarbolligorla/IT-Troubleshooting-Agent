@@ -1,0 +1,218 @@
+[
+  {
+    "fix_id": "NET-01",
+    "category": "network",
+    "check": "network",
+    "title": "Restart the Wi-Fi adapter",
+    "steps": [
+      "Turn Wi-Fi off from the system tray or menu bar.",
+      "Wait 10 seconds.",
+      "Turn Wi-Fi back on and reconnect."
+    ],
+    "tried_patterns": [
+      "restart\\w*[^.;!?]{0,25}(wi-?fi|adapter)",
+      "(turn|switch)\\w*[^.;!?]{0,15}wi-?fi[^.;!?]{0,12}(off|on)",
+      "(toggl|disabl)\\w*[^.;!?]{0,15}(wi-?fi|adapter)"
+    ]
+  },
+  {
+    "fix_id": "NET-02",
+    "category": "network",
+    "check": "dns",
+    "title": "Flush the DNS cache",
+    "steps": [
+      "Open a terminal or command prompt.",
+      "Run the DNS flush command for your system (Windows: ipconfig /flushdns).",
+      "Reload the page that failed."
+    ],
+    "tried_patterns": [
+      "flush\\w*[^.;!?]{0,20}dns",
+      "ipconfig",
+      "clear\\w*[^.;!?]{0,20}dns"
+    ]
+  },
+  {
+    "fix_id": "NET-03",
+    "category": "network",
+    "check": "network",
+    "title": "Forget and rejoin the Wi-Fi network",
+    "steps": [
+      "Open the list of saved Wi-Fi networks.",
+      "Forget the office network.",
+      "Join it again and enter your credentials."
+    ],
+    "tried_patterns": [
+      "(forg[eo]t|rejoin\\w*|reconnect\\w*)[^.;!?]{0,30}(network|wi-?fi)"
+    ]
+  },
+  {
+    "fix_id": "NET-04",
+    "category": "network",
+    "check": "dns",
+    "title": "Switch to the backup DNS server",
+    "steps": [
+      "Open the network adapter settings.",
+      "Set the DNS server to the backup address given by IT.",
+      "Save and reconnect."
+    ],
+    "tried_patterns": [
+      "(chang\\w*|switch\\w*)[^.;!?]{0,25}dns"
+    ]
+  },
+  {
+    "fix_id": "PERF-01",
+    "category": "performance",
+    "check": "memory_cpu",
+    "title": "Close unused browser tabs and background apps",
+    "steps": [
+      "Close browser tabs you are not using.",
+      "Quit applications you do not need right now.",
+      "Check whether the device responds faster."
+    ],
+    "tried_patterns": [
+      "clos\\w*[^.;!?]{0,30}(tabs?|apps?|applications?|programs?)"
+    ]
+  },
+  {
+    "fix_id": "PERF-02",
+    "category": "performance",
+    "check": "disk",
+    "title": "Free up disk space with the cleanup tool",
+    "steps": [
+      "Open the built-in disk cleanup or storage tool.",
+      "Remove temporary files and empty the recycle bin.",
+      "Aim for at least 10 GB free."
+    ],
+    "tried_patterns": [
+      "(clean\\w*|free\\w*|delet\\w*|clear\\w*)[^.;!?]{0,30}(disk|space|files|storage)",
+      "disk cleanup"
+    ]
+  },
+  {
+    "fix_id": "PERF-03",
+    "category": "performance",
+    "check": "memory_cpu",
+    "title": "Disable unneeded startup programs",
+    "steps": [
+      "Open the startup apps list.",
+      "Disable programs you do not need at sign-in.",
+      "Restart the device."
+    ],
+    "tried_patterns": [
+      "(disabl\\w*|turn\\w* off|remov\\w*)[^.;!?]{0,25}startup"
+    ]
+  },
+  {
+    "fix_id": "PERF-04",
+    "category": "performance",
+    "check": null,
+    "title": "Restart the device",
+    "steps": [
+      "Save your work.",
+      "Restart the device (do not just close the lid).",
+      "Sign in and test again."
+    ],
+    "tried_patterns": [
+      "(restart\\w*|reboot\\w*)[^.;!?]{0,25}(laptop|computer|pc|desktop|device|machine)"
+    ]
+  },
+  {
+    "fix_id": "PRN-01",
+    "category": "printing",
+    "check": "service",
+    "title": "Restart the print spooler service",
+    "steps": [
+      "Open the services list.",
+      "Restart the print spooler service.",
+      "Send a test page."
+    ],
+    "tried_patterns": [
+      "restart\\w*[^.;!?]{0,25}spooler"
+    ]
+  },
+  {
+    "fix_id": "PRN-02",
+    "category": "printing",
+    "check": "service",
+    "title": "Clear the stuck print queue",
+    "steps": [
+      "Open the printer queue.",
+      "Cancel all waiting jobs.",
+      "Print the document again."
+    ],
+    "tried_patterns": [
+      "(clear\\w*|cancel\\w*|delet\\w*|empt\\w*)[^.;!?]{0,25}(queue|jobs?)"
+    ]
+  },
+  {
+    "fix_id": "PRN-03",
+    "category": "printing",
+    "check": null,
+    "title": "Remove and re-add the printer",
+    "steps": [
+      "Open printers and scanners.",
+      "Remove the printer.",
+      "Add it again from the list of office printers."
+    ],
+    "tried_patterns": [
+      "(reinstall\\w*|remov\\w*|re-?add\\w*)[^.;!?]{0,25}printer"
+    ]
+  },
+  {
+    "fix_id": "SW-01",
+    "category": "software",
+    "check": null,
+    "title": "Restart the application",
+    "steps": [
+      "Quit the application completely.",
+      "Make sure it is not still running in the background.",
+      "Open it again."
+    ],
+    "tried_patterns": [
+      "(restart\\w*|reopen\\w*|relaunch\\w*)[^.;!?]{0,25}(app|application|program|outlook|excel|teams|browser)"
+    ]
+  },
+  {
+    "fix_id": "SW-02",
+    "category": "software",
+    "check": "service",
+    "title": "Install pending application updates",
+    "steps": [
+      "Open the software update tool.",
+      "Install the pending updates.",
+      "Restart the application."
+    ],
+    "tried_patterns": [
+      "(install\\w*|appl\\w*|ran|run\\w*)[^.;!?]{0,25}updates?",
+      "updat\\w*[^.;!?]{0,25}(app|application|program|outlook|excel|teams|software)"
+    ]
+  },
+  {
+    "fix_id": "SW-03",
+    "category": "software",
+    "check": "disk",
+    "title": "Clear the application cache",
+    "steps": [
+      "Quit the application.",
+      "Clear its cache from the application settings or storage tool.",
+      "Open it again."
+    ],
+    "tried_patterns": [
+      "clear\\w*[^.;!?]{0,25}cache"
+    ]
+  },
+  {
+    "fix_id": "SW-04",
+    "category": "software",
+    "check": null,
+    "title": "Repair the application installation",
+    "steps": [
+      "Open installed applications.",
+      "Choose Repair for the application (or reinstall it from the company portal).",
+      "Open it again."
+    ],
+    "tried_patterns": [
+      "(repair\\w*|reinstall\\w*)[^.;!?]{0,25}(app|application|program|outlook|excel|teams|software)"
+    ]
+  }
+]
