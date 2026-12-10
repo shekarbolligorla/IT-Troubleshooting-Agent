@@ -1,22 +1,22 @@
 Test UC1: Network problem solved over several turns
 Kind: functional | Covers: L4 tools (two system checks, fix lookup), L5 memory (device, symptoms, tried fixes)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Agent collects the symptom and then the device, runs a system check and suggests a network fix. When that fails it suggests a different fix. It stores a symptom added mid-way, never repeats a fix, and closes the case when the user confirms. With the rules deciding: the network check and NET-01, then the dns check and NET-02.
 ------------------------------------------------------------------------
     agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
 [1] user> Hi, the wifi on my laptop keeps dropping every few minutes
-    understood by: rules (model not used: HTTP 503 (request rejected))
+    understood by: model
     decided by: rules (only one step was possible)
     agent (ask_question, phase intake)> Thanks, I've noted that. Which device is this on? Please give its ID in the form DEV-1234.
 [2] user> It's DEV-1001, running Windows 11
     understood by: model
     decided by: model
-    model thought: Check Wi-Fi signal and packet loss to diagnose dropping connection.
+    model thought: Checking network diagnostics to identify why Wi-Fi is dropping.
     tool call: run_system_check(check_type=network, device_id=DEV-1001) -> ok, status=warn [2 ms]
-    model thought: Get candidate fixes for network issues to find a solution for the dropping Wi-Fi.
+    model thought: Fetching potential network fixes to resolve the Wi-Fi dropping issue.
     tool call: get_candidate_fixes(category=network) -> ok, 4 candidate(s): NET-01, NET-03, NET-02, NET-04 [1 ms]
-    model thought: Restarting the Wi-Fi adapter addresses the unstable connection and packet loss found during the network check.
+    model thought: Restarting the Wi-Fi adapter is the best first step to resolve intermittent Wi-Fi drops.
     model chose: suggest_fix(fix_id=NET-01)
     agent (suggest_fix, phase verify)> System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
         Suggested fix NET-01: Restart the Wi-Fi adapter (why: the network check raised a warning).
@@ -27,9 +27,9 @@ Expected: Agent collects the symptom and then the device, runs a system check an
 [3] user> I tried that but it still drops
     understood by: model
     decided by: model
-    model thought: Get candidate network fixes after restarting the Wi-Fi adapter failed.
-    tool call: get_candidate_fixes(category=network) -> ok, 3 candidate(s): NET-03, NET-02, NET-04 [1 ms]
-    model thought: Since restarting the Wi-Fi adapter did not work and the Wi-Fi signal is weak with packet loss, forgetting and rejoining the network is the next best candidate fix.
+    model thought: Get alternative network fixes since restarting the Wi-Fi adapter did not resolve the issue.
+    tool call: get_candidate_fixes(category=network) -> ok, 3 candidate(s): NET-03, NET-02, NET-04 [0 ms]
+    model thought: Forget and rejoin the Wi-Fi network to fix intermittent connection drops and poor signal handling.
     model chose: suggest_fix(fix_id=NET-03)
     agent (suggest_fix, phase verify)> Thanks, I've recorded that NET-01 (Restart the Wi-Fi adapter) did not help.
         Suggested fix NET-03: Forget and rejoin the Wi-Fi network (why: the network check raised a warning).
@@ -48,19 +48,19 @@ Expected: Agent collects the symptom and then the device, runs a system check an
         Case summary:
         - Device: DEV-1001 (Windows 11)
         - Problem type: network
-        - Symptoms (2): the wifi on my laptop keeps dropping every few minutes; web pages say server not found
+        - Symptoms (2): wifi keeps dropping every few minutes; web pages say server not found
         - Checks run: network: WARN
         - Fixes tried: NET-01 Restart the Wi-Fi adapter - did not work; NET-03 Forget and rejoin the Wi-Fi network - worked
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "7c79ffa33385",
+  "session_id": "3930271feec3",
   "phase": "resolved",
   "device_id": "DEV-1001",
   "os": "Windows 11",
   "category": "network",
   "symptoms": [
-    "the wifi on my laptop keeps dropping every few minutes",
+    "wifi keeps dropping every few minutes",
     "web pages say server not found"
   ],
   "attempted_fixes": [
