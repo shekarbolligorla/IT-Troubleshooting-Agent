@@ -1,6 +1,6 @@
 Test N2: Malformed device ID fails tool argument validation
 Kind: negative | Covers: L4 tools (argument schema)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: DEV-12 fails the device_id pattern at the tool gateway (invalid_arguments). The tool does not run. Agent explains the expected form and continues once a valid ID is given.
 ------------------------------------------------------------------------
@@ -8,28 +8,28 @@ Expected: DEV-12 fails the device_id pattern at the tool gateway (invalid_argume
 [1] user> My app keeps crashing on DEV-12
     understood by: model
     decided by: model
-    model thought: Checking background services to see if a crashing app service is failing.
-    tool call: run_system_check(check_type=service, device_id=DEV-12) -> FAILED invalid_arguments (device_id: String should match pattern '^DEV-\d{4}$') [0 ms]
+    model thought: Check memory and processor load to see if resource exhaustion is causing the app to crash.
+    tool call: run_system_check(device_id=DEV-12, check_type=memory_cpu) -> FAILED invalid_arguments (device_id: String should match pattern '^DEV-\d{4}$') [5 ms]
     agent (ask_question, phase intake)> "DEV-12" is not a valid device ID. IDs have the form DEV-1234 (DEV- followed by four digits). Please send it again.
 [2] user> It is DEV-1004
     understood by: model
     decided by: model
-    model thought: Check memory and CPU load to see if resource exhaustion is causing the app to crash.
-    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1004) -> ok, status=ok [0 ms]
-    model thought: Retrieve software candidate fixes to resolve the app crashing issue.
-    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-01, SW-02, SW-03, SW-04 [0 ms]
-    model thought: Restarting the application is the safest and most common first step to resolve crashing issues.
-    model chose: suggest_fix(fix_id=SW-01)
-    agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1004: OK (ram used pct 63, cpu load pct 21, top process mail client).
-        Suggested fix SW-01: Restart the application (why: general step for software problems).
-        1. Quit the application completely.
-        2. Make sure it is not still running in the background.
-        3. Open it again.
+    model thought: Check background services and updaters that might cause application crashes.
+    tool call: run_system_check(check_type=service, device_id=DEV-1004) -> ok, status=warn [0 ms]
+    model thought: Get candidate fixes for software crashes.
+    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-02, SW-01, SW-03, SW-04 [0 ms]
+    model thought: The service check showed pending updates for the application updater.
+    model chose: suggest_fix(fix_id=SW-02)
+    agent (suggest_fix, phase verify)> System check result - service check on DEV-1004: WARN (service application updater, running yes, pending updates 6).
+        Suggested fix SW-02: Install pending application updates (why: the service check raised a warning).
+        1. Open the software update tool.
+        2. Install the pending updates.
+        3. Restart the application.
         Please try it and tell me whether it worked.
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "3daafff109e1",
+  "session_id": "d85b73b10fae",
   "phase": "verify",
   "device_id": "DEV-1004",
   "os": "macOS 14",
@@ -39,7 +39,7 @@ Case file at the end of the run (read back from SQLite):
   ],
   "attempted_fixes": [
     {
-      "fix_id": "SW-01",
+      "fix_id": "SW-02",
       "status": "pending",
       "suggested_turn_no": 2,
       "outcome_turn_no": null
@@ -48,7 +48,7 @@ Case file at the end of the run (read back from SQLite):
   "reported_fixes": [],
   "checks": [
     {
-      "check_type": "service",
+      "check_type": "memory_cpu",
       "device_id": "DEV-12",
       "ok": false,
       "error": "invalid_arguments",
@@ -56,18 +56,18 @@ Case file at the end of the run (read back from SQLite):
       "turn_no": 1
     },
     {
-      "check_type": "memory_cpu",
+      "check_type": "service",
       "device_id": "DEV-1004",
       "ok": true,
       "error": null,
       "data": {
         "device_id": "DEV-1004",
         "os": "macOS 14",
-        "check": "memory_cpu",
-        "status": "ok",
-        "ram_used_pct": 63,
-        "cpu_load_pct": 21,
-        "top_process": "mail client"
+        "check": "service",
+        "status": "warn",
+        "service": "application updater",
+        "running": true,
+        "pending_updates": 6
       },
       "turn_no": 2
     }

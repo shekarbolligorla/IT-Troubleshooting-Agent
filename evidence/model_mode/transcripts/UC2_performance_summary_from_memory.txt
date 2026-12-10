@@ -1,6 +1,6 @@
 Test UC2: Performance problem with a 'what have we tried' question
 Kind: functional | Covers: L5 memory (summary answered from the case file), L4 tools
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Agent diagnoses from one message and suggests a performance fix, then a different one after a failure. Asked what has been tried, it lists both fixes with their status from memory and calls no tool. It then suggests a third, different fix and closes the case when it works. With the rules deciding: PERF-01, then PERF-03, then PERF-02.
 ------------------------------------------------------------------------
@@ -8,11 +8,11 @@ Expected: Agent diagnoses from one message and suggests a performance fix, then 
 [1] user> My desktop DEV-1002 is really slow and freezes when I open spreadsheets
     understood by: model
     decided by: model
-    model thought: Check memory and processor load to diagnose the performance and freezing issues.
-    tool call: run_system_check(device_id=DEV-1002, check_type=memory_cpu) -> ok, status=fail [0 ms]
-    model thought: Retrieve potential fixes for performance issues on the device.
+    model thought: Checking memory and processor load since the device is slow and freezes with spreadsheets.
+    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1002) -> ok, status=fail [0 ms]
+    model thought: Retrieving candidate fixes for performance issues to resolve the freezing.
     tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-03, PERF-02, PERF-04 [0 ms]
-    model thought: Close unused browser tabs and background apps to address the high memory and CPU usage found in the system check.
+    model thought: The memory and CPU check showed high usage due to many open browser tabs, so closing unused tabs and background apps is the appropriate fix.
     model chose: suggest_fix(fix_id=PERF-01)
     agent (suggest_fix, phase verify)> System check result - memory_cpu check on DEV-1002: FAIL (ram used pct 94, cpu load pct 88, top process web browser (41 tabs)).
         Suggested fix PERF-01: Close unused browser tabs and background apps (why: the memory_cpu check failed).
@@ -23,11 +23,11 @@ Expected: Agent diagnoses from one message and suggests a performance fix, then 
 [2] user> That didn't help, it's still slow
     understood by: model
     decided by: model
-    model thought: Check disk space and health to see if performance issues are related to disk I/O.
-    tool call: run_system_check(device_id=DEV-1002, check_type=disk) -> ok, status=warn [0 ms]
-    model thought: Get the next set of potential performance fixes since PERF-01 failed.
+    model thought: Check disk space since memory and CPU check failed and performance is still slow.
+    tool call: run_system_check(check_type=disk, device_id=DEV-1002) -> ok, status=warn [0 ms]
+    model thought: Retrieve candidate fixes for performance issues after previous fix failed.
     tool call: get_candidate_fixes(category=performance) -> ok, 3 candidate(s): PERF-03, PERF-02, PERF-04 [0 ms]
-    model thought: The disk check showed critically low free space, so freeing up disk space is the best next fix to suggest.
+    model thought: Free up disk space with the cleanup tool since the disk check raised a warning.
     model chose: suggest_fix(fix_id=PERF-02)
     agent (suggest_fix, phase verify)> Thanks, I've recorded that PERF-01 (Close unused browser tabs and background apps) did not help.
         System check result - disk check on DEV-1002: WARN (free gb 3.1, total gb 256).
@@ -42,7 +42,7 @@ Expected: Agent diagnoses from one message and suggests a performance fix, then 
     agent (summarise_case, phase verify)> Here is what I have on this case so far:
         - Device: DEV-1002 (Windows 10)
         - Problem type: performance
-        - Symptoms (2): desktop is really slow; freezes when opening spreadsheets
+        - Symptoms (2): really slow; freezes when I open spreadsheets
         - Checks run: memory_cpu: FAIL, disk: WARN
         - Fixes tried: PERF-01 Close unused browser tabs and background apps - did not work; PERF-02 Free up disk space with the cleanup tool - waiting for your result
         - Status: verify
@@ -50,9 +50,9 @@ Expected: Agent diagnoses from one message and suggests a performance fix, then 
 [4] user> No luck with that either
     understood by: model
     decided by: model
-    model thought: Retrieve remaining performance fixes since PERF-01 and PERF-02 failed.
+    model thought: Get remaining performance candidate fixes since PERF-01 and PERF-02 failed.
     tool call: get_candidate_fixes(category=performance) -> ok, 2 candidate(s): PERF-03, PERF-04 [0 ms]
-    model thought: Disable unneeded startup programs to reduce system load.
+    model thought: Disable unneeded startup programs as the next logical troubleshooting step for performance issues.
     model chose: suggest_fix(fix_id=PERF-03)
     agent (suggest_fix, phase verify)> Thanks, I've recorded that PERF-02 (Free up disk space with the cleanup tool) did not help.
         Suggested fix PERF-03: Disable unneeded startup programs (why: the memory_cpu check failed).
@@ -67,20 +67,20 @@ Expected: Agent diagnoses from one message and suggests a performance fix, then 
         Case summary:
         - Device: DEV-1002 (Windows 10)
         - Problem type: performance
-        - Symptoms (2): desktop is really slow; freezes when opening spreadsheets
+        - Symptoms (2): really slow; freezes when I open spreadsheets
         - Checks run: memory_cpu: FAIL, disk: WARN
         - Fixes tried: PERF-01 Close unused browser tabs and background apps - did not work; PERF-02 Free up disk space with the cleanup tool - did not work; PERF-03 Disable unneeded startup programs - worked
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "305e185c0c39",
+  "session_id": "310580de37fd",
   "phase": "resolved",
   "device_id": "DEV-1002",
   "os": "Windows 10",
   "category": "performance",
   "symptoms": [
-    "desktop is really slow",
-    "freezes when opening spreadsheets"
+    "really slow",
+    "freezes when I open spreadsheets"
   ],
   "attempted_fixes": [
     {

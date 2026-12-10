@@ -1,6 +1,6 @@
 # Use cases
 
-Written by `python run.py scenarios` on 2026-12-09T08:35:48 from the scenario definitions in `src/app/scenarios.py`.
+Written by `python run.py scenarios` on 2026-12-10T18:42:52 from the scenario definitions in `src/app/scenarios.py`.
 Every row was executed; the transcripts are in `transcripts/`.
 
 | Scenario ID | Task goal | User input and prior context | Expected system operation | Expected response | Measurable success condition | Lessons |

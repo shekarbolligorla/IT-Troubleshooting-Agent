@@ -1,6 +1,6 @@
 Test UC5: Device does not answer the system check
 Kind: functional | Covers: L4 tools (tool failure handled: check_unavailable)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: The system check on DEV-1005 returns check_unavailable. Agent says the check could not run, still suggests a catalogue fix based on the description, and closes the case when the user confirms.
 ------------------------------------------------------------------------
@@ -8,9 +8,9 @@ Expected: The system check on DEV-1005 returns check_unavailable. Agent says the
 [1] user> My laptop DEV-1005 is very slow to start up
     understood by: model
     decided by: model
-    model thought: Check memory and processor load to diagnose slow startup performance.
+    model thought: Checking memory and processor load to diagnose slow startup times.
     tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1005) -> FAILED check_unavailable (DEV-1005 did not respond to the memory_cpu check) [0 ms]
-    model thought: Retrieve candidate fixes for performance issues.
+    model thought: Fetching candidate fixes for performance issues to resolve slow startup.
     tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-02, PERF-03, PERF-04 [0 ms]
     model thought: Disabling unneeded startup programs directly addresses the slow startup symptom.
     model chose: suggest_fix(fix_id=PERF-03)
@@ -33,7 +33,7 @@ Expected: The system check on DEV-1005 returns check_unavailable. Agent says the
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "d515b86c3c92",
+  "session_id": "32e9164f3b9e",
   "phase": "resolved",
   "device_id": "DEV-1005",
   "os": null,

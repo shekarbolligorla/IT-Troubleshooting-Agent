@@ -1,6 +1,6 @@
 Test UC6: User has already tried two fixes on their own
 Kind: functional | Covers: L5 memory (fixes the user reports), L4 tools (the fix lookup excludes them)
-Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Run at: 2026-12-10T18:42:52 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.10
 Unedited program output, written by: python run.py scenarios
 Expected: Agent stores both earlier attempts. It matches the adapter restart to catalogue fix NET-01 and never suggests it, so its first suggestion is a different fix. The summary lists the earlier attempts, including the router restart, which is not a catalogue fix.
 ------------------------------------------------------------------------
@@ -8,11 +8,11 @@ Expected: Agent stores both earlier attempts. It matches the adapter restart to 
 [1] user> The wifi keeps dropping on DEV-1001. I already restarted the wifi adapter and the router.
     understood by: model
     decided by: model
-    model thought: Check Wi-Fi signal and packet loss to diagnose the dropping connection.
-    tool call: run_system_check(check_type=network, device_id=DEV-1001) -> ok, status=warn [0 ms]
-    model thought: Retrieve available network fixes to address the Wi-Fi dropping issue.
+    model thought: Check the Wi-Fi signal and packet loss to diagnose the dropping connection.
+    tool call: run_system_check(device_id=DEV-1001, check_type=network) -> ok, status=warn [0 ms]
+    model thought: Retrieve available network fixes to address the wifi dropping issue.
     tool call: get_candidate_fixes(category=network) -> ok, 3 candidate(s): NET-03, NET-02, NET-04 [0 ms]
-    model thought: Forget and rejoin the Wi-Fi network to fix the signal and packet loss issues.
+    model thought: Forget and rejoin the Wi-Fi network to resolve the poor signal and packet loss issues.
     model chose: suggest_fix(fix_id=NET-03)
     agent (suggest_fix, phase verify)> Noted that you already tried: NET-01 Restart the Wi-Fi adapter; Restarted the router or modem. I won't suggest that again.
         System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
@@ -47,7 +47,7 @@ Expected: Agent stores both earlier attempts. It matches the adapter restart to 
 ------------------------------------------------------------------------
 Case file at the end of the run (read back from SQLite):
 {
-  "session_id": "b6df818fde57",
+  "session_id": "e090c2a749e7",
   "phase": "resolved",
   "device_id": "DEV-1001",
   "os": "Windows 11",
