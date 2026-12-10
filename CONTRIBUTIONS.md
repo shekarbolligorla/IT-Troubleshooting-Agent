@@ -19,10 +19,10 @@ the remaining columns from your own commits and your own part of the video.
 
 | Member | Registration No. | Technical contribution | Video timestamp | Demonstrated component | Repository evidence |
 |---|---|---|---|---|---|
-| [Name 1] | [Reg] | Conversation flow: `src/app/`, `app.py`, `src/core/orchestrator.py`, `src/core/policy.py`, `src/core/input_guard.py` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
-| [Name 2] | [Reg] | Memory (L5): `src/memory/` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
-| [Name 3] | [Reg] | Tools (L4): `src/tools/` (gateway, tool cards, model decider), `src/data/` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
-| [Name 4] | [Reg] | Understanding and replies: `src/extract/`, `src/core/replies.py`, `src/core/output_validator.py`, `src/app/scenarios.py` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
+| Perla Rajesh | 2025aa05310 | Conversation flow: `src/app/`, `app.py`, `src/core/orchestrator.py`, `src/core/policy.py`, `src/core/input_guard.py` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
+| Perla Harish | 2025aa05065 | Memory (L5): `src/memory/` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
+| Bolligorla Shekar | 2025aa05951 | Tools (L4): `src/tools/` (gateway, tool cards, model decider), `src/data/` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
+| Sukanya Yadav | 2025aa05630 | Understanding and replies: `src/extract/`, `src/core/replies.py`, `src/core/output_validator.py`, `src/app/scenarios.py` | [mm:ss-mm:ss] | [what you ran] | [commit IDs] |
 
 ## Per-member items required by the brief
 
