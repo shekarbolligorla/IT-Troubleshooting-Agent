@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting Agent Architecture</title>
+<meta name="claude:search" content="Architecture reference for an IT troubleshooting chat agent built with Python, FastAPI and SQLite, with an optional language model that reads messages and chooses the tools. It shows two diagrams, the overall system and the path of one conversation turn, followed by tables of components, memory tables, tools, dialogue phases and technology choices. A plain single-column design document, also called a system design or technical design page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+:root{
+  /* layout: one column, 1040px max; prose capped at 68ch; figures and tables run the full width */
+  --bg:#f3f6f7;
+  --surface:#ffffff;
+  --ink:#15242b;
+  --muted:#54666f;
+  --line:#c8d3d8;
+  --accent:#0b6b84;
+  --accent-soft:#e1eff3;
+  --font-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --font-body:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;
+  --font-mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f171b;
+    --surface:#162127;
+    --ink:#e3ebee;
+    --muted:#9bacb4;
+    --line:#2f3f47;
+    --accent:#5fc3dc;
+    --accent-soft:#14323c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f171b;
+  --surface:#162127;
+  --ink:#e3ebee;
+  --muted:#9bacb4;
+  --line:#2f3f47;
+  --accent:#5fc3dc;
+  --accent-soft:#14323c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55}
+main{max-width:1040px;margin:0 auto;padding:40px 20px 72px;display:flex;flex-direction:column;gap:46px}
+header,section{display:flex;flex-direction:column;gap:16px}
+.eyebrow{font-family:var(--font-mono);font-size:.8rem;color:var(--accent);letter-spacing:.04em;margin:0}
+h1{font-family:var(--font-display);font-weight:600;font-size:clamp(1.9rem,4.5vw,2.7rem);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-family:var(--font-display);font-weight:600;font-size:1.45rem;line-height:1.2;margin:0;text-wrap:balance}
+h3{font-size:1rem;font-weight:600;margin:6px 0 0}
+p{margin:0;max-width:68ch}
+.lede{font-size:1.12rem}
+ol,ul{margin:0;padding-left:1.35em;max-width:68ch;display:flex;flex-direction:column;gap:7px}
+code{font-family:var(--font-mono);font-size:.86em;background:var(--accent-soft);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:6px 0 0}
+.facts div{background:var(--surface);padding:12px 16px}
+.facts dt{font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.facts dd{margin:2px 0 0;font-weight:500}
+figure{margin:0;display:flex;flex-direction:column;gap:10px}
+figcaption{font-size:.9rem;color:var(--muted);max-width:78ch}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll.fig{padding:16px}
+table{width:100%;min-width:660px;border-collapse:collapse;font-size:.92rem}
+th{text-align:left;font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:500}
+.note{border-left:3px solid var(--accent);background:var(--surface);padding:14px 18px;border-radius:0 8px 8px 0}
+/* diagrams */
+.dg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink);font-family:var(--font-body)}
+.dg text{fill:currentColor;font-size:12px}
+.dg .box{fill:var(--surface);stroke:currentColor;stroke-width:1.25}
+.dg .box-opt{fill:var(--surface);stroke:currentColor;stroke-width:1.25;stroke-dasharray:6 4}
+.dg .box-state{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.75}
+.dg .group{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
+.dg .wire{fill:none;stroke:currentColor;stroke-width:1.25}
+.dg .wire-opt{fill:none;stroke:currentColor;stroke-width:1.25;stroke-dasharray:6 4}
+.dg .wire-state{fill:none;stroke:var(--accent);stroke-width:1.75}
+.dg .head{fill:currentColor}
+.dg .head-state{fill:var(--accent)}
+.dg .t-title{font-size:13.5px;font-weight:600}
+.dg .t-sub{font-size:11.5px;fill:var(--muted)}
+.dg .t-lbl{font-size:11.5px}
+.dg .t-state{font-size:11.5px;font-weight:600;fill:var(--accent)}
+.dg .t-group{font-size:11px;fill:var(--muted);letter-spacing:.08em}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">Project P7 · Phase I architecture</p>
+  <h1>IT Troubleshooting Dialogue Agent</h1>
+  <p class="lede">A chat agent that collects symptoms over several turns, remembers which fixes were already tried, and runs a validated mock system check before it suggests the next fix.</p>
+  <dl class="facts">
+    <div><dt>Graded capabilities</dt><dd>L4 tools and L5 memory</dd></div>
+    <div><dt>Core workflow</dt><dd>L1 to L3 turn loop with controlled outputs</dd></div>
+    <div><dt>Stack</dt><dd>Python, FastAPI, SQLite</dd></div>
+    <div><dt>Language model</dt><dd>Optional, one call per turn at most</dd></div>
+  </dl>
+</header>
+
+<section>
+  <h2>How it works</h2>
+  <p>Code owns the turn loop, the memory, the checks on every tool call, and every reply. A language model, hosted or local, is optional and has two jobs: reading the user's message into a small set of facts, and, while a problem is being diagnosed, choosing which check to run and which fix to suggest by calling tools. Rules do both jobs when there is no model and take over whenever the model fails, so the agent works with no model at all.</p>
+  <figure>
+    <div class="scroll fig" tabindex="0">
+      <svg class="dg" viewBox="0 0 1000 534" role="img" aria-label="Overall architecture. A chat client sends each message to a FastAPI service, where an input guard, an orchestrator and an output validator run in sequence. The orchestrator calls a memory manager backed by SQLite, an extractor that can use an optional language model, and a tool gateway backed by synthetic IT data. With a model configured, the model also chooses the tool calls, which still go through the gateway.">
+        <defs>
+          <marker id="f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="f1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head-state" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="box" x="110" y="20" width="780" height="52" rx="6"/>
+        <text class="t-title" x="500" y="42" text-anchor="middle">Chat client</text>
+        <text class="t-sub" x="500" y="59" text-anchor="middle">terminal client or simple web page</text>
+
+        <rect class="group" x="40" y="124" width="920" height="276" rx="8"/>
+        <text class="t-group" x="500" y="146" text-anchor="middle">FASTAPI SERVICE</text>
+
+        <path class="wire" d="M170 72V160" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="182" y="98">POST /chat</text>
+        <text class="t-sub" x="182" y="113">session id, message</text>
+        <path class="wire" d="M830 160V72" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="818" y="98" text-anchor="end">reply</text>
+        <text class="t-sub" x="818" y="113" text-anchor="end">text, phase</text>
+
+        <rect class="box" x="70" y="160" width="200" height="64" rx="6"/>
+        <text class="t-title" x="170" y="188" text-anchor="middle">Input guard</text>
+        <text class="t-sub" x="170" y="206" text-anchor="middle">empty, too long, not text</text>
+
+        <rect class="box" x="380" y="160" width="240" height="64" rx="6"/>
+        <text class="t-title" x="500" y="188" text-anchor="middle">Orchestrator</text>
+        <text class="t-sub" x="500" y="206" text-anchor="middle">turn loop; model or rules decide</text>
+
+        <rect class="box" x="730" y="160" width="200" height="64" rx="6"/>
+        <text class="t-title" x="830" y="188" text-anchor="middle">Output validator</text>
+        <text class="t-sub" x="830" y="206" text-anchor="middle">allowed action, no repeat fix</text>
+
+        <path class="wire" d="M270 192H380" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="325" y="184" text-anchor="middle">clean text</text>
+        <path class="wire" d="M620 192H730" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="675" y="184" text-anchor="middle">built reply</text>
+
+        <path class="wire-state" d="M440 224V262H190V300" marker-start="url(#f1s)" marker-end="url(#f1s)"/>
+        <text class="t-state" x="315" y="254" text-anchor="middle">read / update state</text>
+        <path class="wire" d="M500 224V300" marker-start="url(#f1a)" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="510" y="288">message, facts</text>
+        <path class="wire" d="M560 224V262H810V300" marker-start="url(#f1a)" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="685" y="254" text-anchor="middle">tool call</text>
+
+        <rect class="box-state" x="70" y="300" width="240" height="64" rx="6"/>
+        <text class="t-title" x="190" y="328" text-anchor="middle">Memory manager</text>
+        <text class="t-sub" x="190" y="346" text-anchor="middle">L5 · case file + recent turns</text>
+
+        <rect class="box" x="380" y="300" width="240" height="64" rx="6"/>
+        <text class="t-title" x="500" y="328" text-anchor="middle">Extractor</text>
+        <text class="t-sub" x="500" y="346" text-anchor="middle">model first, rules as fallback</text>
+
+        <rect class="box" x="690" y="300" width="240" height="64" rx="6"/>
+        <text class="t-title" x="810" y="328" text-anchor="middle">Tool gateway</text>
+        <text class="t-sub" x="810" y="346" text-anchor="middle">L4 · allowlist + argument schema</text>
+
+        <path class="wire-state" d="M190 364V450" marker-start="url(#f1s)" marker-end="url(#f1s)"/>
+        <text class="t-state" x="202" y="432">one transaction per turn</text>
+        <path class="wire-opt" d="M500 364V450" marker-start="url(#f1a)" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="512" y="432">HTTP, 10 s timeout</text>
+        <path class="wire" d="M810 364V450" marker-start="url(#f1a)" marker-end="url(#f1a)"/>
+        <text class="t-lbl" x="822" y="432">local lookup</text>
+
+        <rect class="box-state" x="70" y="450" width="240" height="64" rx="6"/>
+        <text class="t-title" x="190" y="478" text-anchor="middle">SQLite</text>
+        <text class="t-sub" x="190" y="496" text-anchor="middle">turns, symptoms, tried fixes</text>
+
+        <rect class="box-opt" x="380" y="450" width="240" height="64" rx="6"/>
+        <text class="t-title" x="500" y="478" text-anchor="middle">Language model (optional)</text>
+        <text class="t-sub" x="500" y="496" text-anchor="middle">reads messages, chooses tools</text>
+
+        <rect class="box" x="690" y="450" width="240" height="64" rx="6"/>
+        <text class="t-title" x="810" y="478" text-anchor="middle">Synthetic IT data</text>
+        <text class="t-sub" x="810" y="496" text-anchor="middle">device readings, fix catalogue</text>
+      </svg>
+    </div>
+    <figcaption>Figure 1. Overall architecture. One FastAPI service holds the turn loop, and the orchestrator calls three modules that each have their own backing resource. The coloured parts hold or move conversation state. The dashed model is optional, and the agent runs without it. When the model chooses a tool, the call still goes through the tool gateway. The terminal chat calls the same orchestrator directly, without HTTP.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>One turn, step by step</h2>
+  <figure>
+    <div class="scroll fig" tabindex="0">
+      <svg class="dg" viewBox="0 0 1000 630" role="img" aria-label="Component flow for one turn. Seven orchestrator steps run in order: check input, load state, understand turn, record facts, decide and act, build and check reply, save turn. Conversation state is read at step 2 and updated at steps 4, 5 and 7. The extractor is called at step 3. At step 5 the model decider chooses the tool calls when a model is configured, otherwise the phase policy does, and every call goes through the tool gateway.">
+        <defs>
+          <marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="f2s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head-state" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <path class="wire" d="M500 6V40" marker-end="url(#f2a)"/>
+        <text class="t-lbl" x="512" y="24">user message</text>
+
+        <rect class="box" x="380" y="40" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="61" text-anchor="middle">1 · Check input</text>
+        <text class="t-sub" x="500" y="78" text-anchor="middle">empty, too long, not text</text>
+        <text class="t-sub" x="636" y="68">invalid: fixed reply, nothing saved</text>
+        <path class="wire" d="M500 88V112" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="112" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="133" text-anchor="middle">2 · Load state</text>
+        <text class="t-sub" x="500" y="150" text-anchor="middle">case file + last 6 turns</text>
+        <path class="wire" d="M500 160V184" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="184" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="205" text-anchor="middle">3 · Understand turn</text>
+        <text class="t-sub" x="500" y="222" text-anchor="middle">symptoms, device, fix outcome</text>
+        <path class="wire" d="M500 232V256" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="256" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="277" text-anchor="middle">4 · Record facts</text>
+        <text class="t-sub" x="500" y="294" text-anchor="middle">checked before saving</text>
+        <path class="wire" d="M500 304V328" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="328" width="240" height="104" rx="6"/>
+        <text class="t-title" x="500" y="352" text-anchor="middle">5 · Decide and act</text>
+        <text class="t-sub" x="500" y="372" text-anchor="middle">model or phase policy decides</text>
+        <text class="t-sub" x="500" y="389" text-anchor="middle">gateway checks every tool call</text>
+        <text class="t-sub" x="500" y="406" text-anchor="middle">rules take over if the model fails</text>
+        <path class="wire" d="M500 432V456" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="456" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="477" text-anchor="middle">6 · Build and check reply</text>
+        <text class="t-sub" x="500" y="494" text-anchor="middle">template, never a fix already tried</text>
+        <text class="t-sub" x="636" y="484">check fails: fallback reply, logged</text>
+        <path class="wire" d="M500 504V528" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="380" y="528" width="240" height="48" rx="6"/>
+        <text class="t-title" x="500" y="549" text-anchor="middle">7 · Save turn</text>
+        <text class="t-sub" x="500" y="566" text-anchor="middle">messages, pending fix, phase</text>
+        <path class="wire" d="M500 576V614" marker-end="url(#f2a)"/>
+        <text class="t-lbl" x="512" y="600">reply to client</text>
+
+        <rect class="box-state" x="40" y="112" width="210" height="464" rx="6"/>
+        <text class="t-title" x="145" y="200" text-anchor="middle">Memory manager</text>
+        <text class="t-sub" x="145" y="218" text-anchor="middle">L5 · SQLite</text>
+        <text class="t-lbl" x="145" y="318" text-anchor="middle">Case file per session</text>
+        <text class="t-sub" x="145" y="336" text-anchor="middle">device and OS</text>
+        <text class="t-sub" x="145" y="352" text-anchor="middle">problem category</text>
+        <text class="t-sub" x="145" y="368" text-anchor="middle">symptoms so far</text>
+        <text class="t-sub" x="145" y="384" text-anchor="middle">fixes tried + outcome</text>
+        <text class="t-sub" x="145" y="400" text-anchor="middle">check results</text>
+        <text class="t-sub" x="145" y="416" text-anchor="middle">phase</text>
+        <text class="t-lbl" x="145" y="470" text-anchor="middle">Recent turns</text>
+        <text class="t-sub" x="145" y="488" text-anchor="middle">last 6 go to the extractor</text>
+
+        <path class="wire-state" d="M250 136H380" marker-end="url(#f2s)"/>
+        <text class="t-state" x="315" y="129" text-anchor="middle">READ</text>
+        <text class="t-sub" x="315" y="151" text-anchor="middle">case file, 6 turns</text>
+
+        <path class="wire-state" d="M380 280H250" marker-end="url(#f2s)"/>
+        <text class="t-state" x="315" y="273" text-anchor="middle">UPDATE 1</text>
+        <text class="t-sub" x="315" y="295" text-anchor="middle">symptoms, outcome</text>
+
+        <path class="wire-state" d="M380 408H250" marker-end="url(#f2s)"/>
+        <text class="t-state" x="315" y="401" text-anchor="middle">UPDATE 2</text>
+        <text class="t-sub" x="315" y="423" text-anchor="middle">tool call, result</text>
+
+        <path class="wire-state" d="M380 552H250" marker-end="url(#f2s)"/>
+        <text class="t-state" x="315" y="545" text-anchor="middle">UPDATE 3</text>
+        <text class="t-sub" x="315" y="567" text-anchor="middle">turn, fix, phase</text>
+
+        <rect class="box" x="750" y="184" width="210" height="120" rx="6"/>
+        <text class="t-title" x="855" y="232" text-anchor="middle">Extractor</text>
+        <text class="t-sub" x="855" y="250" text-anchor="middle">model when one is configured</text>
+        <text class="t-sub" x="855" y="266" text-anchor="middle">rules otherwise</text>
+        <text class="t-sub" x="855" y="282" text-anchor="middle">same checked JSON either way</text>
+
+        <path class="wire" d="M620 208H750" marker-start="url(#f2a)" marker-end="url(#f2a)"/>
+        <text class="t-lbl" x="685" y="201" text-anchor="middle">extract facts</text>
+
+        <rect class="box-opt" x="750" y="316" width="210" height="50" rx="6"/>
+        <text class="t-title" x="855" y="338" text-anchor="middle">Model decider</text>
+        <text class="t-sub" x="855" y="356" text-anchor="middle">L4 · chooses tools and fix</text>
+        <path class="wire-opt" d="M620 342H750" marker-start="url(#f2a)" marker-end="url(#f2a)"/>
+        <text class="t-lbl" x="685" y="335" text-anchor="middle">model mode</text>
+        <path class="wire" d="M855 366V384" marker-end="url(#f2a)"/>
+
+        <rect class="box" x="750" y="384" width="210" height="48" rx="6"/>
+        <text class="t-title" x="855" y="405" text-anchor="middle">Tool gateway</text>
+        <text class="t-sub" x="855" y="422" text-anchor="middle">L4 · mock system check</text>
+        <path class="wire" d="M620 408H750" marker-start="url(#f2a)" marker-end="url(#f2a)"/>
+        <text class="t-lbl" x="685" y="401" text-anchor="middle">policy's call</text>
+        <text class="t-sub" x="685" y="423" text-anchor="middle">result or error</text>
+      </svg>
+    </div>
+    <figcaption>Figure 2. Component flow for one turn. Conversation state is read once at step 2 and updated at steps 4, 5 and 7. Those four arrows are coloured. With a model configured, it reads the message in step 3 and, in step 5, the model decider lets it choose the tool calls; the dashed parts are skipped when there is no model.</figcaption>
+  </figure>
+  <ol>
+    <li><strong>Check input.</strong> Empty, symbol-only, over 1,000 characters or non-text input gets a fixed reply. Nothing is saved.</li>
+    <li><strong>Load state.</strong> The memory manager reads the session's case file and the last six turns.</li>
+    <li><strong>Understand turn.</strong> The extractor turns the message into facts: new symptoms, the device, the problem category, fixes the user says they already tried, and whether the last suggested fix worked. It uses the model when one is configured and rules otherwise. Both return the same JSON, checked against one schema.</li>
+    <li><strong>Record facts.</strong> Checked facts are written to the case file before any decision is made, so the decision always sees them.</li>
+    <li><strong>Decide and act.</strong> In the diagnose and suggest phases, with a model configured, the model reads tool cards and chooses the calls: which system check, when to look up fixes, and which fix to suggest. Each call goes through the gateway and its result goes back to the model, until it calls <code>suggest_fix</code>. Otherwise, or whenever the model is stopped, the phase policy picks the action from the phase and the case file. Each of them makes at most two tool calls a turn, typically a system check followed by a fix lookup.</li>
+    <li><strong>Build and check reply.</strong> The reply is filled from a template using the case file and the tool result. The validator then confirms that the action is allowed, and that any fix named is in the catalogue and has not been tried.</li>
+    <li><strong>Save turn.</strong> Both messages, the suggested fix (as pending) and the new phase are stored in one transaction, then the reply is returned.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Components and interfaces</h2>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Component</th><th>Responsibility</th><th>Interface</th><th>Files</th></tr></thead>
+      <tbody>
+        <tr><td>Chat clients</td><td>A terminal chat that runs the orchestrator in-process and saves each transcript to <code>evidence/</code>, and a demo web page that uses the API</td><td><code>python run.py chat</code>, <code>python run.py serve</code></td><td><code>src/app/cli.py</code>, <code>src/app/static/index.html</code></td></tr>
+        <tr><td>API</td><td>Creates sessions and accepts turns</td><td><code>POST /sessions</code>, <code>POST /chat</code>, <code>GET /sessions/{id}</code>, <code>GET /health</code></td><td><code>src/app/main.py</code></td></tr>
+        <tr><td>Input guard</td><td>Rejects empty, oversized or non-text input before anything else runs</td><td><code>check(text) → GuardResult</code></td><td><code>src/core/input_guard.py</code></td></tr>
+        <tr><td>Orchestrator</td><td>Runs the seven steps of a turn in order and writes one log line per turn</td><td><code>handle_turn(session_id, text) → TurnResult</code></td><td><code>src/core/orchestrator.py</code></td></tr>
+        <tr><td>Phase policy</td><td>The rule-based decider: picks the next action from the phase and the case file, and moves the phase on</td><td><code>current_phase(case)</code>, <code>next_action(case, intent) → Action</code></td><td><code>src/core/policy.py</code></td></tr>
+        <tr><td>Model decider</td><td>With a model configured, lets it choose the tool calls and the fix in a loop (thought, action, observation), with the six Session 4 guards; raises <code>DecisionStopped</code> to hand the turn to the phase policy</td><td><code>decide(load_case, run_tool, user_text, settings, usage) → ModelDecision</code></td><td><code>src/tools/model_decider.py</code></td></tr>
+        <tr><td>Tool cards</td><td>The contract the model reads for each tool: name, description, input schema built from the gateway's argument models, and a required <code>reason</code></td><td><code>all_cards() → list</code></td><td><code>src/tools/cards.py</code></td></tr>
+        <tr><td>Extractor</td><td>Turns a message into checked facts. Tries the model when one is configured, then falls back to rules</td><td><code>extract(text, case) → Extraction</code> (the facts and which reader produced them)</td><td><code>src/extract/extractor.py</code>, <code>rules.py</code>, <code>model_client.py</code>, <code>schemas.py</code></td></tr>
+        <tr><td>Memory manager</td><td>Reads and writes the case file and turns, and produces the case summary</td><td><code>load(session_id) → CaseFile</code>, <code>record_facts()</code>, <code>record_tool_call()</code>, <code>save_turn()</code>, <code>summary()</code></td><td><code>src/memory/store.py</code>, <code>schema.sql</code></td></tr>
+        <tr><td>Tool gateway</td><td>Checks and runs tool calls, and returns a result or a structured error</td><td><code>call(name, args, case, calls_this_turn) → ToolResult</code></td><td><code>src/tools/gateway.py</code>, <code>system_check.py</code>, <code>fix_catalog.py</code></td></tr>
+        <tr><td>Reply builder</td><td>Fills the reply template for the chosen action from the case file and tool results</td><td><code>build(action, case, context) → Reply</code></td><td><code>src/core/replies.py</code></td></tr>
+        <tr><td>Output validator</td><td>Checks the built reply against the phase and the case file</td><td><code>validate(draft, case, phase) → violation or None</code></td><td><code>src/core/output_validator.py</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Memory (L5)</h2>
+  <p>Memory is a structured case file in SQLite, separate from the chat transcript. Decisions and replies read the case file, so they never depend on how much of the conversation a model can see.</p>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Table</th><th>Holds</th><th>Written at</th></tr></thead>
+      <tbody>
+        <tr><td><code>sessions</code></td><td>Phase, device ID, operating system, problem category</td><td>Steps 4 and 7</td></tr>
+        <tr><td><code>turns</code></td><td>Every user and agent message with a timestamp</td><td>Step 7</td></tr>
+        <tr><td><code>symptoms</code></td><td>One row per symptom, with the turn where it was first mentioned</td><td>Step 4</td></tr>
+        <tr><td><code>attempted_fixes</code></td><td>Fix ID, status (<code>pending</code>, <code>worked</code>, <code>failed</code>), turn suggested, turn the outcome was reported. A unique constraint stops the same fix being stored twice in one session</td><td>Steps 4 and 7</td></tr>
+        <tr><td><code>reported_fixes</code></td><td>Fixes the user says they already tried on their own, with the catalogue fix ID when one matches</td><td>Step 4</td></tr>
+        <tr><td><code>tool_calls</code></td><td>Tool name, arguments, success flag, result, duration</td><td>Step 5</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>What the extractor receives each turn</h3>
+  <ul>
+    <li>The new message.</li>
+    <li>The pending fix, if there is one, so that "that didn't help" is recorded against the right fix.</li>
+    <li>The device and category already known, so they are not asked for or extracted twice.</li>
+    <li>The last six turns, to resolve words like "it" and "that".</li>
+  </ul>
+  <h3>Behaviour to show as evidence</h3>
+  <ul>
+    <li>A fix that failed is never suggested again. The gateway removes tried fixes from the candidate list and the validator rejects any reply that names one.</li>
+    <li>A fix the user already tried on their own is never suggested either. "I already restarted the wifi adapter" is matched to the catalogue fix and stored in <code>reported_fixes</code>; an action that is not in the catalogue, such as restarting the router, is stored by name.</li>
+    <li>"What have we tried so far?" is answered from <code>attempted_fixes</code> and <code>reported_fixes</code>, however many turns ago they were recorded.</li>
+    <li>Device and symptoms given in early turns are reused, so the agent does not ask for them twice.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Tools (L4)</h2>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Tool</th><th>Arguments</th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>run_system_check</code></td><td><code>device_id</code>, in the form <code>DEV-0000</code> and present in the seed data. <code>check_type</code>, one of <code>network</code>, <code>dns</code>, <code>disk</code>, <code>memory_cpu</code>, <code>service</code></td><td>Synthetic readings with a status, for example <code>{"check": "disk", "status": "warn", "free_gb": 3.1}</code></td></tr>
+        <tr><td><code>get_candidate_fixes</code></td><td><code>category</code>, one of <code>network</code>, <code>performance</code>, <code>printing</code>, <code>software</code></td><td>Ordered catalogue fixes for that category, minus the fixes already tried in this session. The gateway adds that exclusion from memory, so no caller can skip it</td></tr>
+        <tr><td><code>suggest_fix</code> (model only)</td><td><code>fix_id</code> from the latest <code>get_candidate_fixes</code> result</td><td>Ends the model's turn. The app checks that the fix is in the latest lookup, then the reply template presents it</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>When the model chooses the tools</h3>
+  <p>In the terms of the Session 4 lab: each tool has a card (name, description, input schema), the model answers with a request (function calling), the app checks and runs it and sends the result back (tool calling), and this repeats until the model calls <code>suggest_fix</code> (ReAct). Every card also asks for a one-sentence <code>reason</code>, shown in the transcripts as the model's thought; the app removes it before the gateway sees the arguments.</p>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Session 4 guard</th><th>How it is implemented</th></tr></thead>
+      <tbody>
+        <tr><td>Iteration limit</td><td>At most 4 model calls per turn</td></tr>
+        <tr><td>Repetition detection</td><td>The same call twice in a turn is refused, and a check that already ran on this device is not run again; the earlier result is sent back instead</td></tr>
+        <tr><td>Tool-failure tracking</td><td>After 2 refused or failed calls in a turn the model is stopped</td></tr>
+        <tr><td>Timeouts</td><td>10 seconds per model call, 5 seconds per tool call</td></tr>
+        <tr><td>Input validation</td><td>The gateway's schemas check every argument; a suggested fix must be in the latest lookup's result</td></tr>
+        <tr><td>Graceful degradation</td><td>Whenever the model is stopped or unavailable, the phase policy finishes the turn with its own tool budget</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Gateway checks, in order</h3>
+  <ol>
+    <li>The tool name is on the allowlist.</li>
+    <li>The arguments parse against the tool's Pydantic model.</li>
+    <li>The current case allows the tool. No system check runs before a device is known, and a check may only target the device in this case.</li>
+    <li>The caller has made fewer than two tool calls this turn. The model and the phase policy each have their own budget, so the policy can always finish a turn the model started; a call refused before it ran does not count.</li>
+    <li>The call finishes within 5 seconds.</li>
+    <li>The call, its arguments, its result and its duration are logged to <code>tool_calls</code>.</li>
+  </ol>
+  <h3>Failure handling</h3>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Failure</th><th>Gateway returns</th><th>Agent does</th></tr></thead>
+      <tbody>
+        <tr><td>Device ID is not in the seed data</td><td><code>unknown_device</code></td><td>Asks the user to confirm the device ID</td></tr>
+        <tr><td>An argument fails the schema, for example a malformed device ID</td><td><code>invalid_arguments</code></td><td>Asks the user for that value again and shows the expected form</td></tr>
+        <tr><td>Device is marked offline in the seed data (simulated timeout)</td><td><code>check_unavailable</code></td><td>Says the check could not run and suggests a catalogue fix based on the description</td></tr>
+        <tr><td>No untried fix is left</td><td>Empty list</td><td>Moves to Escalated and writes a hand-off summary</td></tr>
+        <tr><td>The model asks for a tool that does not exist, or sends bad arguments</td><td><code>tool_not_allowed</code>, <code>invalid_arguments</code></td><td>The error goes back to the model as its observation; after two refused calls the phase policy finishes the turn</td></tr>
+        <tr><td>The model is unavailable, rate limited or slow</td><td>Not a tool error</td><td>The phase policy makes the decision instead, and the turn log records why</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Dialogue phases and controlled output</h2>
+  <p>The phase is stored in the session, and it limits which actions are allowed. With a model configured, the model chooses within the diagnose and suggest phases, where there is a real choice; in every other phase only one step is possible, so the phase policy takes it without a model call. With no model, the phase policy chooses everywhere.</p>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Phase</th><th>Entered when</th><th>Actions allowed</th></tr></thead>
+      <tbody>
+        <tr><td>Intake</td><td>The session starts</td><td><code>ask_question</code></td></tr>
+        <tr><td>Diagnose</td><td>Device, category and one symptom are known</td><td><code>ask_question</code>, <code>run_check</code></td></tr>
+        <tr><td>Suggest</td><td>A check has run, or the device did not answer</td><td><code>suggest_fix</code>, <code>ask_question</code>, <code>run_check</code></td></tr>
+        <tr><td>Verify</td><td>A suggested fix is pending</td><td><code>ask_question</code> to learn the outcome, then back to Suggest or on to Resolved or Escalated</td></tr>
+        <tr><td>Resolved</td><td>The user confirms the fix worked</td><td><code>close</code></td></tr>
+        <tr><td>Escalated</td><td>Three fixes failed or no candidate is left</td><td><code>escalate</code>, with a hand-off summary built from memory</td></tr>
+        <tr><td>Any phase</td><td></td><td><code>summarise_case</code>, and <code>decline</code> for requests outside IT troubleshooting</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Every reply is built as one object: <code>{"action": "...", "message": "...", "fix_id": "..."}</code>. The validator checks it before it is sent.</p>
+  <ul>
+    <li><code>action</code> is allowed in the current phase.</li>
+    <li><code>fix_id</code> is present for <code>suggest_fix</code>, exists in the catalogue and is not in <code>attempted_fixes</code>.</li>
+    <li><code>message</code> is not empty and is under 1,200 characters.</li>
+  </ul>
+  <p>A failed check means the policy has a bug. The user gets a fixed fallback reply and the violation is written to the turn log. Two reply kinds sit outside the phase table: <code>reject_input</code>, sent by the input guard, and <code>fallback</code>.</p>
+</section>
+
+<section>
+  <h2>Technology choices</h2>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Choice</th><th>Why</th><th>Latency</th><th>Reliability</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>FastAPI on Python</td><td>Python is required. Typed request models, and the built-in <code>/docs</code> page helps the demo</td><td>Negligible</td><td>Wrong input types are rejected at the edge</td><td>Free</td></tr>
+        <tr><td>SQLite</td><td>One file and no server, so an evaluator can reproduce the run with no setup</td><td>Local file, no network hop</td><td>One transaction per turn, so a failed turn leaves no half-written state</td><td>Free</td></tr>
+        <tr><td>Pydantic schemas</td><td>One definition validates API input, extracted facts and tool arguments</td><td>Negligible</td><td>Malformed facts are caught before they change state</td><td>Free</td></tr>
+        <tr><td>Rule-based extractor</td><td>Lets the agent run with no model, so the demo can be reproduced on any machine</td><td>Instant</td><td>The same message always gives the same facts, which keeps tests stable</td><td>Free</td></tr>
+        <tr><td>Optional language model behind one client</td><td>Reads phrasing the rules miss, and chooses checks and fixes by calling tools. The client uses only the standard library and speaks the OpenAI-compatible chat API, so a hosted provider and local Ollama are interchangeable. Base URL, key and model name are set in <code>.env</code></td><td>One call to read the message, and during diagnosis usually two more to choose the steps; 10 second timeout per call. Measured on 2026-12-09 with Gemini Flash Lite over 33 turns: 2.3 seconds per turn on average, 4.2 at most; a turn in which the model chose a fix took 3.3 seconds on average</td><td>Facts are checked against a schema and every tool call by the gateway; a suggested fix must come from the latest lookup. If the model is missing, rate limited, slow or refused twice, the rules take over</td><td>Free tier of a hosted provider, or free on your own GPU. Model calls and tokens are logged per turn</td></tr>
+        <tr><td>Synthetic JSON seed data</td><td>No real devices, credentials or personal data</td><td>In-memory lookup</td><td>The same input always gives the same reading</td><td>Free</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Ownership for four members</h2>
+  <p>Each area is a separate folder with its own tests, so commits and video segments map to one person. The last column covers the cross-module review the brief asks for.</p>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead><tr><th>Member</th><th>Area</th><th>Code</th><th>Reviews</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Conversation flow</td><td>API, orchestrator, phase policy, input guard, chat client</td><td>Memory</td></tr>
+        <tr><td>2</td><td>Memory (L5)</td><td>SQLite schema, memory manager, case summary</td><td>Tools</td></tr>
+        <tr><td>3</td><td>Tools (L4)</td><td>Tool gateway, tool cards, model decider, system check, fix catalogue, seed data</td><td>Understanding and replies</td></tr>
+        <tr><td>4</td><td>Understanding and replies</td><td>Rule extractor, model client, schemas, reply builder, output validator, scenario runner</td><td>Conversation flow</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Phase II, plan only</h2>
+  <p class="note">The listed extension for P7 is safe approved remediation with audit logs. An approval step would sit in the tool gateway, before any action that changes a device, and <code>tool_calls</code> would become the audit log. None of this is built or claimed in Phase I.</p>
+</section>
+
+</main>
+</body>
+</html>

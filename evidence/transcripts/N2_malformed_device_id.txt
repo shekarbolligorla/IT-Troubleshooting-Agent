@@ -1,0 +1,77 @@
+Test N2: Malformed device ID fails tool argument validation
+Kind: negative | Covers: L4 tools (argument schema)
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: DEV-12 fails the device_id pattern at the tool gateway (invalid_arguments). The tool does not run. Agent explains the expected form and continues once a valid ID is given.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> My app keeps crashing on DEV-12
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-12, check_type=service) -> FAILED invalid_arguments (device_id: String should match pattern '^DEV-\d{4}$') [0 ms]
+    agent (ask_question, phase intake)> "DEV-12" is not a valid device ID. IDs have the form DEV-1234 (DEV- followed by four digits). Please send it again.
+[2] user> It is DEV-1004
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1004, check_type=service) -> ok, status=warn [0 ms]
+    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-02, SW-01, SW-03, SW-04 [0 ms]
+    agent (suggest_fix, phase verify)> System check result - service check on DEV-1004: WARN (service application updater, running yes, pending updates 6).
+        Suggested fix SW-02: Install pending application updates (why: the service check raised a warning).
+        1. Open the software update tool.
+        2. Install the pending updates.
+        3. Restart the application.
+        Please try it and tell me whether it worked.
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "1d8c54575878",
+  "phase": "verify",
+  "device_id": "DEV-1004",
+  "os": "macOS 14",
+  "category": "software",
+  "symptoms": [
+    "My app keeps crashing on DEV-12"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "SW-02",
+      "status": "pending",
+      "suggested_turn_no": 2,
+      "outcome_turn_no": null
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "service",
+      "device_id": "DEV-12",
+      "ok": false,
+      "error": "invalid_arguments",
+      "data": null,
+      "turn_no": 1
+    },
+    {
+      "check_type": "service",
+      "device_id": "DEV-1004",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1004",
+        "os": "macOS 14",
+        "check": "service",
+        "status": "warn",
+        "service": "application updater",
+        "running": true,
+        "pending_updates": 6
+      },
+      "turn_no": 2
+    }
+  ],
+  "turn_count": 2
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] The gateway rejects the check on DEV-12 with invalid_arguments, and no check runs in that turn
+  [PASS] The reply quotes the bad ID and shows the expected form
+  [PASS] With a valid ID the check runs and a fix is suggested
+Result: PASS

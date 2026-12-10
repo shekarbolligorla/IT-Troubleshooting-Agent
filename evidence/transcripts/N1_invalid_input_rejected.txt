@@ -1,0 +1,79 @@
+Test N1: Empty, oversized, symbol-only and non-text input
+Kind: negative | Covers: L1 to L3 input validation
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Each bad input gets a fixed reply naming the problem. Nothing is saved for them, so the first valid message is stored as turn 1 and is handled normally.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> (an empty string) [input described, not printed literally]
+    input rejected by the input guard: empty (nothing saved)
+    agent (reject_input, phase intake)> I didn't receive any text. Please describe the problem or answer the last question.
+[2] user> (five spaces and nothing else) [input described, not printed literally]
+    input rejected by the input guard: empty (nothing saved)
+    agent (reject_input, phase intake)> I didn't receive any text. Please describe the problem or answer the last question.
+[3] user> (1,500 characters: the letter 'a' repeated) [input described, not printed literally]
+    input rejected by the input guard: too_long (nothing saved)
+    agent (reject_input, phase intake)> That message is too long for me to process (the limit is 1000 characters). Please send a shorter description.
+[4] user> ?!?! ... ###
+    input rejected by the input guard: unreadable (nothing saved)
+    agent (reject_input, phase intake)> I couldn't find any words in that message. Please describe the problem in a sentence.
+[5] user> (the number 12345 sent in place of text) [input described, not printed literally]
+    input rejected by the input guard: not_text (nothing saved)
+    agent (reject_input, phase intake)> I can only read text messages. Please type your message.
+[6] user> The wifi is down on DEV-1001
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1001, check_type=network) -> ok, status=warn [0 ms]
+    tool call: get_candidate_fixes(category=network) -> ok, 4 candidate(s): NET-01, NET-03, NET-02, NET-04 [0 ms]
+    agent (suggest_fix, phase verify)> System check result - network check on DEV-1001: WARN (wifi signal pct 38, packet loss pct 12, gateway reachable yes).
+        Suggested fix NET-01: Restart the Wi-Fi adapter (why: the network check raised a warning).
+        1. Turn Wi-Fi off from the system tray or menu bar.
+        2. Wait 10 seconds.
+        3. Turn Wi-Fi back on and reconnect.
+        Please try it and tell me whether it worked.
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "05220196081f",
+  "phase": "verify",
+  "device_id": "DEV-1001",
+  "os": "Windows 11",
+  "category": "network",
+  "symptoms": [
+    "The wifi is down on DEV-1001"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "NET-01",
+      "status": "pending",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": null
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "network",
+      "device_id": "DEV-1001",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1001",
+        "os": "Windows 11",
+        "check": "network",
+        "status": "warn",
+        "wifi_signal_pct": 38,
+        "packet_loss_pct": 12,
+        "gateway_reachable": true
+      },
+      "turn_no": 1
+    }
+  ],
+  "turn_count": 1
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] The five bad inputs are rejected for the right reasons
+  [PASS] Nothing is saved for a rejected input
+  [PASS] The valid message is stored as turn 1 and gets a fix suggestion
+Result: PASS

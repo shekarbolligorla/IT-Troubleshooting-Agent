@@ -1,0 +1,22 @@
+[
+  {
+    "label": "Restarted the router or modem",
+    "patterns": ["(restart\\w*|reboot\\w*|power.?cycl\\w*|unplug\\w*)[^.;!?]{0,40}(router|modem)"]
+  },
+  {
+    "label": "Updated a driver",
+    "patterns": ["(updat\\w*|reinstall\\w*)[^.;!?]{0,25}drivers?"]
+  },
+  {
+    "label": "Reconnected the VPN",
+    "patterns": ["(reconnect\\w*|restart\\w*)[^.;!?]{0,25}vpn"]
+  },
+  {
+    "label": "Reset the account password",
+    "patterns": ["(reset\\w*|chang\\w*)[^.;!?]{0,25}password"]
+  },
+  {
+    "label": "Checked the cables",
+    "patterns": ["(check\\w*|replug\\w*|reseat\\w*|swap\\w*)[^.;!?]{0,25}cables?"]
+  }
+]

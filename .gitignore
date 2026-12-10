@@ -1,10 +1,17 @@
+# Secrets and local settings
+.env
+
+# Python
 .venv/
 .venv-1/
-.pytest_cache/
 __pycache__/
 *.py[cod]
-.env
+.pytest_cache/
+
+# Local runtime files (the evidence/ folder IS committed)
+helpdesk.db
+logs/
 test-data/
-data/*.db
-memory/*.db
-Group_*_A1_PhaseI_P7.zip
+
+# Submission archive
+Group_*_A1_PhaseI_*.zip

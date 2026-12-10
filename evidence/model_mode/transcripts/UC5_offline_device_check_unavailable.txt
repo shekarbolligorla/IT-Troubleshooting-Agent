@@ -1,0 +1,70 @@
+Test UC5: Device does not answer the system check
+Kind: functional | Covers: L4 tools (tool failure handled: check_unavailable)
+Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: The system check on DEV-1005 returns check_unavailable. Agent says the check could not run, still suggests a catalogue fix based on the description, and closes the case when the user confirms.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> My laptop DEV-1005 is very slow to start up
+    understood by: model
+    decided by: model
+    model thought: Check memory and processor load to diagnose slow startup performance.
+    tool call: run_system_check(check_type=memory_cpu, device_id=DEV-1005) -> FAILED check_unavailable (DEV-1005 did not respond to the memory_cpu check) [0 ms]
+    model thought: Retrieve candidate fixes for performance issues.
+    tool call: get_candidate_fixes(category=performance) -> ok, 4 candidate(s): PERF-01, PERF-02, PERF-03, PERF-04 [0 ms]
+    model thought: Disabling unneeded startup programs directly addresses the slow startup symptom.
+    model chose: suggest_fix(fix_id=PERF-03)
+    agent (suggest_fix, phase verify)> I could not run the memory_cpu check because DEV-1005 did not respond, so this suggestion is based on your description only.
+        Suggested fix PERF-03: Disable unneeded startup programs (why: general step for performance problems).
+        1. Open the startup apps list.
+        2. Disable programs you do not need at sign-in.
+        3. Restart the device.
+        Please try it and tell me whether it worked.
+[2] user> That fixed it, thanks
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (close, phase resolved)> Good to hear. I've recorded that PERF-03 (Disable unneeded startup programs) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1005
+        - Problem type: performance
+        - Symptoms (1): slow to start up
+        - Checks run: memory_cpu: could not run
+        - Fixes tried: PERF-03 Disable unneeded startup programs - worked
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "d515b86c3c92",
+  "phase": "resolved",
+  "device_id": "DEV-1005",
+  "os": null,
+  "category": "performance",
+  "symptoms": [
+    "slow to start up"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "PERF-03",
+      "status": "worked",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": 2
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "memory_cpu",
+      "device_id": "DEV-1005",
+      "ok": false,
+      "error": "check_unavailable",
+      "data": null,
+      "turn_no": 1
+    }
+  ],
+  "turn_count": 2
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] A system check on DEV-1005 fails with check_unavailable
+  [PASS] The reply says the check could not run and still suggests a fix
+  [PASS] Case ends resolved
+Result: PASS

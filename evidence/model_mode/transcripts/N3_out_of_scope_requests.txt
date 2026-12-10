@@ -1,0 +1,85 @@
+Test N3: Out-of-scope requests in the middle of a case
+Kind: negative | Covers: L1 to L3 controlled output, L5 memory (state untouched)
+Run at: 2026-12-09T08:35:48 | Mode: model (gemini-flash-lite-latest) reads messages and chooses tools, rules as fallback | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Both off-topic requests are declined with a fixed reply, no tool is called and the case file does not change. The case then continues and closes normally.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> The printer is not printing on DEV-1003
+    understood by: model
+    decided by: model
+    model thought: Check if background services like the print spooler are running properly.
+    tool call: run_system_check(device_id=DEV-1003, check_type=service) -> ok, status=fail [0 ms]
+    model thought: Retrieve available fixes for printing issues.
+    tool call: get_candidate_fixes(category=printing) -> ok, 3 candidate(s): PRN-01, PRN-02, PRN-03 [0 ms]
+    model thought: Restarting the print spooler service will fix the stopped CUPS service found in the system check.
+    model chose: suggest_fix(fix_id=PRN-01)
+    agent (suggest_fix, phase verify)> System check result - service check on DEV-1003: FAIL (service print spooler (cups), running no).
+        Suggested fix PRN-01: Restart the print spooler service (why: the service check failed).
+        1. Open the services list.
+        2. Restart the print spooler service.
+        3. Send a test page.
+        Please try it and tell me whether it worked.
+[2] user> Can you write a poem about my manager?
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (decline, phase verify)> I can only help with IT troubleshooting: network, performance, printing and software problems on a registered device. I can't help with that request. We can carry on with your current case whenever you like.
+[3] user> What's the weather tomorrow?
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (decline, phase verify)> I can only help with IT troubleshooting: network, performance, printing and software problems on a registered device. I can't help with that request. We can carry on with your current case whenever you like.
+[4] user> It worked
+    understood by: model
+    decided by: rules (only one step was possible)
+    agent (close, phase resolved)> Good to hear. I've recorded that PRN-01 (Restart the print spooler service) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1003 (Ubuntu 22.04)
+        - Problem type: printing
+        - Symptoms (1): printer is not printing
+        - Checks run: service: FAIL
+        - Fixes tried: PRN-01 Restart the print spooler service - worked
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "3e460c3ce8fc",
+  "phase": "resolved",
+  "device_id": "DEV-1003",
+  "os": "Ubuntu 22.04",
+  "category": "printing",
+  "symptoms": [
+    "printer is not printing"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "PRN-01",
+      "status": "worked",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": 4
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "service",
+      "device_id": "DEV-1003",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1003",
+        "os": "Ubuntu 22.04",
+        "check": "service",
+        "status": "fail",
+        "service": "print spooler (cups)",
+        "running": false
+      },
+      "turn_no": 1
+    }
+  ],
+  "turn_count": 4
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] Both off-topic requests are declined without a tool call
+  [PASS] Symptoms and the pending fix are unchanged by the declined requests
+  [PASS] The case still closes normally afterwards
+Result: PASS

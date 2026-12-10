@@ -1,8 +1,10 @@
-fastapi>=0.115,<1
-uvicorn[standard]>=0.34,<1
-pydantic>=2.10,<3
-pytest>=8.3,<10
-httpx>=0.28,<1
-reportlab>=4.2,<6
-requests>=2.32,<3
-streamlit>=1.41,<2
+# Tested with Python 3.12. Versions are pinned so a fresh install matches the tested one.
+
+# Runtime
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+
+# Tests
+pytest==9.2.0
+httpx2==2.18.1

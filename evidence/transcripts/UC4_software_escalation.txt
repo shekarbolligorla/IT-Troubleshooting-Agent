@@ -1,0 +1,130 @@
+Test UC4: Software problem escalated after three failed fixes
+Kind: functional | Covers: L5 memory (hand-off summary built from the case file), L4 tools
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: Agent suggests three different fixes. After the third failure it stops suggesting, escalates, and writes a hand-off summary that names all three fixes. Later messages get a fixed closed-case reply.
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> Outlook crashes every time I open it on DEV-1004
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1004, check_type=service) -> ok, status=warn [0 ms]
+    tool call: get_candidate_fixes(category=software) -> ok, 4 candidate(s): SW-02, SW-01, SW-03, SW-04 [0 ms]
+    agent (suggest_fix, phase verify)> System check result - service check on DEV-1004: WARN (service application updater, running yes, pending updates 6).
+        Suggested fix SW-02: Install pending application updates (why: the service check raised a warning).
+        1. Open the software update tool.
+        2. Install the pending updates.
+        3. Restart the application.
+        Please try it and tell me whether it worked.
+[2] user> Still crashing
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1004, check_type=disk) -> ok, status=ok [0 ms]
+    tool call: get_candidate_fixes(category=software) -> ok, 3 candidate(s): SW-01, SW-04, SW-03 [0 ms]
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that SW-02 (Install pending application updates) did not help.
+        System check result - disk check on DEV-1004: OK (free gb 61.4, total gb 512).
+        Suggested fix SW-01: Restart the application (why: general step for software problems).
+        1. Quit the application completely.
+        2. Make sure it is not still running in the background.
+        3. Open it again.
+        Please try it and tell me whether it worked.
+[3] user> Didn't work
+    understood by: rules
+    decided by: rules
+    tool call: get_candidate_fixes(category=software) -> ok, 2 candidate(s): SW-04, SW-03 [0 ms]
+    agent (suggest_fix, phase verify)> Thanks, I've recorded that SW-01 (Restart the application) did not help.
+        Suggested fix SW-04: Repair the application installation (why: general step for software problems).
+        1. Open installed applications.
+        2. Choose Repair for the application (or reinstall it from the company portal).
+        3. Open it again.
+        Please try it and tell me whether it worked.
+[4] user> No, same error
+    understood by: rules
+    decided by: rules
+    agent (escalate, phase escalated)> The problem is still there after 3 fixes, so the case needs a technician.
+        Hand-off summary:
+        - Device: DEV-1004 (macOS 14)
+        - Problem type: software
+        - Symptoms (1): Outlook crashes every time I open it on DEV-1004
+        - Checks run: service: WARN, disk: OK
+        - Fixes tried: SW-02 Install pending application updates - did not work; SW-01 Restart the application - did not work; SW-04 Repair the application installation - did not work
+        Please pass this summary to your IT service desk. No ticket has been created automatically.
+[5] user> ok thanks
+    understood by: rules
+    decided by: rules
+    agent (escalate, phase escalated)> This case has already been escalated. Please pass the hand-off summary to your IT service desk, or start a new session for a different problem.
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "e0343f558e1f",
+  "phase": "escalated",
+  "device_id": "DEV-1004",
+  "os": "macOS 14",
+  "category": "software",
+  "symptoms": [
+    "Outlook crashes every time I open it on DEV-1004"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "SW-02",
+      "status": "failed",
+      "suggested_turn_no": 1,
+      "outcome_turn_no": 2
+    },
+    {
+      "fix_id": "SW-01",
+      "status": "failed",
+      "suggested_turn_no": 2,
+      "outcome_turn_no": 3
+    },
+    {
+      "fix_id": "SW-04",
+      "status": "failed",
+      "suggested_turn_no": 3,
+      "outcome_turn_no": 4
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "service",
+      "device_id": "DEV-1004",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1004",
+        "os": "macOS 14",
+        "check": "service",
+        "status": "warn",
+        "service": "application updater",
+        "running": true,
+        "pending_updates": 6
+      },
+      "turn_no": 1
+    },
+    {
+      "check_type": "disk",
+      "device_id": "DEV-1004",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1004",
+        "os": "macOS 14",
+        "check": "disk",
+        "status": "ok",
+        "free_gb": 61.4,
+        "total_gb": 512
+      },
+      "turn_no": 2
+    }
+  ],
+  "turn_count": 5
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] Three different fixes are suggested
+  [PASS] Turn 4 escalates and calls no tool
+  [PASS] The hand-off summary names every failed fix
+  [PASS] All three fixes are stored as failed
+  [PASS] A message after escalation gets the closed-case reply and no tool call
+Result: PASS

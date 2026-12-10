@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Troubleshooting Agent</title>
+<style>
+  :root { --bg:#f3f6f7; --panel:#ffffff; --ink:#15242b; --muted:#54666f; --line:#c8d3d8; --accent:#0b6b84; --soft:#e1eff3; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; height: 100%; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+  .panel h1, .panel h2 { margin: 0; padding: 12px 16px; font-size: 1rem; border-bottom: 1px solid var(--line); }
+  .panel h1 small { font-weight: 400; color: var(--muted); margin-left: 8px; }
+  #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 82%; padding: 9px 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .user { align-self: flex-end; background: var(--accent); color: #ffffff; }
+  .agent { align-self: flex-start; background: var(--soft); }
+  .meta { align-self: flex-start; font: 12px/1.4 Consolas, "Courier New", monospace; color: var(--muted); white-space: pre-wrap; }
+  form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  input[type=text] { flex: 1; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  button { padding: 9px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #ffffff; font: inherit; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #case { flex: 1; overflow-y: auto; margin: 0; padding: 12px 16px; font: 12px/1.5 Consolas, "Courier New", monospace; white-space: pre-wrap; }
+  .side-actions { padding: 12px; border-top: 1px solid var(--line); }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; height: auto; } #log { min-height: 50vh; } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <section class="panel">
+    <h1>IT Troubleshooting Agent <small id="mode"></small></h1>
+    <div id="log" aria-live="polite"></div>
+    <form id="form">
+      <input type="text" id="message" autocomplete="off" placeholder="Describe the problem, or answer the last question" aria-label="Your message">
+      <button type="submit">Send</button>
+    </form>
+  </section>
+  <aside class="panel">
+    <h2>Case file (memory, read from SQLite)</h2>
+    <pre id="case">No session yet.</pre>
+    <div class="side-actions"><button type="button" class="secondary" id="new">New session</button></div>
+  </aside>
+</div>
+<script>
+  const log = document.getElementById("log");
+  const caseBox = document.getElementById("case");
+  const form = document.getElementById("form");
+  const input = document.getElementById("message");
+  const sendButton = form.querySelector("button");
+  const newButton = document.getElementById("new");
+  let sessionId = null;
+
+  function add(kind, text) {
+    const el = document.createElement("div");
+    el.className = kind === "meta" ? "meta" : "msg " + kind;
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // While a request is in flight nothing else can be sent or started, so a
+  // reply can never arrive after the session it belongs to has been replaced.
+  function setBusy(busy) {
+    input.disabled = busy || sessionId === null;
+    sendButton.disabled = busy || sessionId === null;
+    newButton.disabled = busy;
+  }
+
+  async function refreshCase(forSession) {
+    const response = await fetch("/sessions/" + forSession);
+    if (forSession !== sessionId) return;
+    caseBox.textContent = response.ok ? JSON.stringify(await response.json(), null, 2) : "Case file not available.";
+  }
+
+  async function newSession() {
+    sessionId = null;
+    setBusy(true);
+    log.textContent = "";
+    caseBox.textContent = "No session yet.";
+    try {
+      const response = await fetch("/sessions", { method: "POST" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      sessionId = data.session_id;
+      document.getElementById("mode").textContent = "session " + sessionId + " | " + data.mode;
+      add("agent", data.greeting);
+      await refreshCase(sessionId);
+    } catch (error) {
+      document.getElementById("mode").textContent = "no session";
+      add("meta", "Could not start a session. Check that the server is running, then press New session.");
+    } finally {
+      setBusy(false);
+      if (sessionId !== null) input.focus();
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (sessionId === null) return;
+    const requestSession = sessionId;
+    const text = input.value;
+    input.value = "";
+    add("user", text === "" ? "(empty message)" : text);
+    setBusy(true);
+    try {
+      const response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: requestSession, message: text })
+      });
+      if (requestSession !== sessionId) return;
+      if (!response.ok) {
+        add("meta", "The server refused the request (HTTP " + response.status + "). Start a new session and try again.");
+        return;
+      }
+      const data = await response.json();
+      const notes = [];
+      if (data.rejected) notes.push("input rejected: " + data.rejected + " (nothing saved)");
+      if (data.extractor) notes.push("understood by: " + data.extractor);
+      if (data.decider) notes.push("decided by: " + data.decider + (data.decider_note ? " (" + data.decider_note + ")" : ""));
+      const toolLine = (call) => "tool call: " + call.tool + "(" + JSON.stringify(call.args) + ") -> " + (call.ok ? "ok" : "FAILED " + call.error);
+      const shown = new Set();
+      for (const step of data.model_steps) {
+        if (step.thought) notes.push("model thought: " + step.thought);
+        if (step.result_index !== null && step.result_index < data.tool_calls.length) {
+          notes.push(toolLine(data.tool_calls[step.result_index]));
+          shown.add(step.result_index);
+        } else if (step.outcome === "chosen") {
+          notes.push("model chose: " + step.tool + "(" + JSON.stringify(step.args) + ")");
+        } else {
+          notes.push("model call refused: " + (step.tool || "(no tool call)") + " -> " + step.outcome);
+        }
+      }
+      data.tool_calls.forEach((call, index) => { if (!shown.has(index)) notes.push(toolLine(call)); });
+      notes.push("action: " + data.action + " | phase: " + data.phase);
+      add("meta", notes.join("\n"));
+      add("agent", data.reply);
+      await refreshCase(requestSession);
+    } catch (error) {
+      if (requestSession === sessionId) add("meta", "Could not reach the server. Check that it is still running.");
+    } finally {
+      setBusy(false);
+      if (sessionId !== null) input.focus();
+    }
+  });
+
+  newButton.addEventListener("click", newSession);
+  newSession();
+</script>
+</body>
+</html>

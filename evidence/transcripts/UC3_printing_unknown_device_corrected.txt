@@ -1,0 +1,89 @@
+Test UC3: Printing problem where the first device ID is unknown
+Kind: functional | Covers: L4 tools (tool failure handled: unknown_device), L5 memory
+Run at: 2026-12-09T08:46:01 | Mode: rules only | Python 3.12.16
+Unedited program output, written by: python run.py scenarios
+Expected: The system check is refused for DEV-9999 with unknown_device. Agent suggests nothing, asks for the ID again and keeps the symptom, then checks the corrected device and suggests a printing fix (with the rules deciding, PRN-01).
+------------------------------------------------------------------------
+    agent (greeting)> Hello, I'm the IT troubleshooting assistant. Tell me what is going wrong and which device it is on (the device ID looks like DEV-1234).
+[1] user> The printer won't print anything, jobs just sit in the queue. Device is DEV-9999
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-9999, check_type=service) -> FAILED unknown_device (DEV-9999 is not in the asset list) [0 ms]
+    agent (ask_question, phase intake)> I can't find DEV-9999 in the asset list, so I could not run a system check. Please check the ID and send it again (it looks like DEV-1234).
+[2] user> Sorry, it's DEV-1003
+    understood by: rules
+    decided by: rules
+    tool call: run_system_check(device_id=DEV-1003, check_type=service) -> ok, status=fail [0 ms]
+    tool call: get_candidate_fixes(category=printing) -> ok, 3 candidate(s): PRN-01, PRN-02, PRN-03 [0 ms]
+    agent (suggest_fix, phase verify)> System check result - service check on DEV-1003: FAIL (service print spooler (cups), running no).
+        Suggested fix PRN-01: Restart the print spooler service (why: the service check failed).
+        1. Open the services list.
+        2. Restart the print spooler service.
+        3. Send a test page.
+        Please try it and tell me whether it worked.
+[3] user> It worked, printing fine now
+    understood by: rules
+    decided by: rules
+    agent (close, phase resolved)> Good to hear. I've recorded that PRN-01 (Restart the print spooler service) solved the problem and closed the case.
+        Case summary:
+        - Device: DEV-1003 (Ubuntu 22.04)
+        - Problem type: printing
+        - Symptoms (1): The printer won't print anything, jobs just sit in the queue
+        - Checks run: service: FAIL
+        - Fixes tried: PRN-01 Restart the print spooler service - worked
+------------------------------------------------------------------------
+Case file at the end of the run (read back from SQLite):
+{
+  "session_id": "e70a738d0baf",
+  "phase": "resolved",
+  "device_id": "DEV-1003",
+  "os": "Ubuntu 22.04",
+  "category": "printing",
+  "symptoms": [
+    "The printer won't print anything, jobs just sit in the queue"
+  ],
+  "attempted_fixes": [
+    {
+      "fix_id": "PRN-01",
+      "status": "worked",
+      "suggested_turn_no": 2,
+      "outcome_turn_no": 3
+    }
+  ],
+  "reported_fixes": [],
+  "checks": [
+    {
+      "check_type": "service",
+      "device_id": "DEV-9999",
+      "ok": false,
+      "error": "unknown_device",
+      "data": null,
+      "turn_no": 1
+    },
+    {
+      "check_type": "service",
+      "device_id": "DEV-1003",
+      "ok": true,
+      "error": null,
+      "data": {
+        "device_id": "DEV-1003",
+        "os": "Ubuntu 22.04",
+        "check": "service",
+        "status": "fail",
+        "service": "print spooler (cups)",
+        "running": false
+      },
+      "turn_no": 2
+    }
+  ],
+  "turn_count": 3
+}
+------------------------------------------------------------------------
+Checks made by the runner on this run:
+  [PASS] A system check on DEV-9999 fails with unknown_device, and no check succeeds in that turn
+  [PASS] Turn 1 asks for the device again and suggests no fix
+  [PASS] The symptom from turn 1 is kept while the device is corrected
+  [PASS] Turn 2 runs a system check on DEV-1003 and suggests a printing fix
+  [PASS] Turn 2 runs the service check on DEV-1003 and suggests PRN-01
+  [PASS] Case ends resolved
+Result: PASS
