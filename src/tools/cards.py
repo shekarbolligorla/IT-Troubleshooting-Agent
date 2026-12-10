@@ -90,6 +90,7 @@ def _portable(node: Any) -> Any:
 
 
 def card(name: str) -> Dict[str, Any]:
+    """Build the provider-ready function card for one named tool."""
     schema = ARG_MODELS[name].model_json_schema()
     parameters = _portable(_resolve(schema, schema.get("$defs", {})))
     parameters["properties"][REASON] = dict(REASON_SCHEMA)
@@ -98,4 +99,5 @@ def card(name: str) -> Dict[str, Any]:
 
 
 def all_cards() -> List[Dict[str, Any]]:
+    """Build function cards for every tool in the declared argument-model order."""
     return [card(name) for name in ARG_MODELS]

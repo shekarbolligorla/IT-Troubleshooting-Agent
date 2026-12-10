@@ -83,6 +83,7 @@ class DecisionStep:
     result_index: Optional[int] = None  # position in the turn's tool results, when the gateway ran it
 
     def to_dict(self) -> Dict[str, Any]:
+        """Convert this decision step to the response/logging dictionary shape."""
         return {
             "thought": self.thought,
             "tool": self.tool,
@@ -103,6 +104,7 @@ class DecisionStopped(Exception):
     """The model was stopped, or could not be used. The phase policy finishes the turn."""
 
     def __init__(self, reason: str, steps: List[DecisionStep]):
+        """Keep the stop reason and tool-call trace for the rules fallback."""
         super().__init__(reason)
         self.steps = steps
 
@@ -111,6 +113,7 @@ class DecisionStopped(Exception):
 
 
 def _situation(case: CaseFile, user_text: str) -> str:
+    """Summarize current case facts and history for the model's next-step choice."""
     device = f"{case.device_id} ({case.os})" if case.os else str(case.device_id)
     lines = [
         "Case file:",
@@ -162,6 +165,7 @@ def _observation(result: ToolResult) -> Dict[str, Any]:
 
 
 def _thought(content: Any) -> Optional[str]:
+    """Normalize an optional model rationale and limit its displayed length."""
     if not isinstance(content, str):
         return None
     text = re.sub(r"^thought:\s*", "", " ".join(content.split()), flags=re.IGNORECASE)
@@ -199,6 +203,7 @@ def _parse_call(call: Any) -> Tuple[str, Dict[str, Any], Optional[str], Optional
 
 
 def _ask(settings: config.ModelSettings, messages: List[Dict[str, Any]], usage: Optional[Dict[str, int]]) -> Dict[str, Any]:
+    """Send the current tool-call conversation to the configured model."""
     # tool_choice is left out on purpose. Forcing a tool call ("required") makes
     # some models drop the "Thought:" line, and that line is what lets a reader
     # follow the model's reasoning. A reply without a tool call is refused and
@@ -231,6 +236,7 @@ def decide(
     refused = 0
 
     def refuse(step: DecisionStep, code: str, detail: str) -> Dict[str, Any]:
+        """Record a refused model call and return its structured observation."""
         nonlocal refused
         refused += 1
         step.outcome, step.detail = code, detail

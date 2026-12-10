@@ -67,10 +67,12 @@ def is_device_error(result: ToolResult) -> bool:
 
 
 def _run_system_check(args: RunSystemCheckArgs, case: CaseFile) -> Any:
+    """Run the synthetic system check using already-validated arguments."""
     return system_check.run_system_check(args.device_id, args.check_type.value)
 
 
 def _get_candidate_fixes(args: GetCandidateFixesArgs, case: CaseFile) -> Any:
+    """Return eligible fixes ranked using this case's checks and device history."""
     # The exclusion list, the findings and the device's earlier cases come
     # from memory, not from the caller, so a tried fix can never be offered
     # again by mistake.
@@ -81,6 +83,7 @@ def _get_candidate_fixes(args: GetCandidateFixesArgs, case: CaseFile) -> Any:
 
 
 def _check_allowed_now(args: RunSystemCheckArgs, case: CaseFile) -> Optional[str]:
+    """Explain why a system check is not valid for the current case, if any."""
     if case.phase in TERMINAL_PHASES:
         return "the case is closed"
     if not case.device_id or case.category is None:
@@ -91,6 +94,7 @@ def _check_allowed_now(args: RunSystemCheckArgs, case: CaseFile) -> Optional[str
 
 
 def _fixes_allowed_now(args: GetCandidateFixesArgs, case: CaseFile) -> Optional[str]:
+    """Explain why a fix lookup is not valid for the current case, if any."""
     if case.phase in TERMINAL_PHASES:
         return "the case is closed"
     if case.category is None or args.category != case.category:
@@ -127,6 +131,7 @@ def _run_with_timeout(func: Callable[[Any, CaseFile], Any], args: Any, case: Cas
     outcome: Dict[str, Any] = {}
 
     def target() -> None:
+        """Run the tool in the worker thread and capture its result or exception."""
         try:
             outcome["value"] = func(args, case)
         except BaseException as exc:  # handed to the caller below
@@ -146,15 +151,18 @@ def _run_with_timeout(func: Callable[[Any, CaseFile], Any], args: Any, case: Cas
 
 
 def _first_error(exc: ValidationError) -> str:
+    """Format the first argument-validation failure as a concise field message."""
     first = exc.errors()[0]
     field = ".".join(str(part) for part in first.get("loc", ())) or "arguments"
     return f"{field}: {first.get('msg', 'invalid value')}"
 
 
 def call(name: str, args: Dict[str, Any], case: CaseFile, calls_this_turn: int) -> ToolResult:
+    """Validate, authorize, time and execute a tool call; return structured failures."""
     started = time.perf_counter()
 
     def finish(ok: bool, data: Any = None, error: Optional[str] = None, detail: Optional[str] = None) -> ToolResult:
+        """Create a result for this call and include its elapsed time."""
         return ToolResult(
             tool=name,
             args=dict(args),

@@ -15,11 +15,13 @@ import config
 
 @lru_cache(maxsize=1)
 def _fixes() -> List[Dict[str, Any]]:
+    """Load and cache the supported troubleshooting fixes from JSON."""
     return json.loads((config.DATA_DIR / "fixes.json").read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
 def _other_attempts() -> List[Dict[str, Any]]:
+    """Load and cache common user-reported fixes that are outside the catalogue."""
     return json.loads((config.DATA_DIR / "other_attempts.json").read_text(encoding="utf-8"))
 
 
@@ -49,6 +51,7 @@ def describe_attempts(statement: str, category: Optional[str] = None) -> List[Tu
 
 
 def get_fix(fix_id: str) -> Optional[Dict[str, Any]]:
+    """Return the catalogue entry with this ID, or None if it is unknown."""
     for fix in _fixes():
         if fix["fix_id"] == fix_id:
             return fix
