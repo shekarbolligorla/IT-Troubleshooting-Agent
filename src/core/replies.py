@@ -238,8 +238,22 @@ def fallback() -> Reply:
     return Reply(action=ActionKind.FALLBACK, message=FALLBACK_MESSAGE)
 
 
-def build(action: Action, case: CaseFile, ctx: TurnContext) -> Reply:
-    """Step 6a: turn the chosen action into the reply text."""
+def device_kept_note(case: CaseFile, ctx: TurnContext) -> str:
+    """One sentence when the user named a different device from the one this case is about.
+
+    Nothing is said if the kept device was rejected by the system check later
+    in the same turn: the device was then forgotten and the reply asks for it.
+    """
+    kept = ctx.changes.get("device_kept")
+    if not kept or case.device_id != kept["kept"]:
+        return ""
+    return (
+        f"This case is about {kept['kept']}, so I have kept that device and not switched to {kept['ignored']}. "
+        "One session covers one device: start a new session to troubleshoot another one."
+    )
+
+
+def _build(action: Action, case: CaseFile, ctx: TurnContext) -> Reply:
     if action.kind == ActionKind.ASK_QUESTION:
         return _ask(action, case, ctx)
     if action.kind == ActionKind.SUGGEST_FIX:
@@ -253,3 +267,13 @@ def build(action: Action, case: CaseFile, ctx: TurnContext) -> Reply:
     if action.kind == ActionKind.DECLINE:
         return _decline(case)
     raise ValueError(f"no reply template for action {action.kind.value}")
+
+
+def build(action: Action, case: CaseFile, ctx: TurnContext) -> Reply:
+    """Step 6a: turn the chosen action into the reply text."""
+    reply = _build(action, case, ctx)
+    note = device_kept_note(case, ctx)
+    if note:
+        separator = " " if reply.action == ActionKind.ASK_QUESTION else "\n"
+        reply = reply.model_copy(update={"message": f"{note}{separator}{reply.message}"})
+    return reply
