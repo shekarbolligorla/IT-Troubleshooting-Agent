@@ -3,7 +3,8 @@
     python run.py chat            start a chat and save the transcript on exit
     python run.py chat --no-save  do not write a transcript
 
-Commands inside the chat: /case shows the stored case file, /quit ends.
+Commands inside the chat: /case shows the stored case file, /forget erases
+the case and starts a new one, /quit ends.
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     print("IT Troubleshooting Dialogue Agent")
     print(f"Session {session_id} | mode: {mode}")
-    print("Commands: /case shows the stored case file, /quit ends the chat.")
+    print("Commands: /case shows the stored case file, /forget erases it and starts again, /quit ends the chat.")
     print()
     print(f"agent> {replies.GREETING}")
 
@@ -48,6 +49,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             break
         if command == "/case":
             print(json.dumps(orchestrator.case_summary(session_id), indent=2))
+            continue
+        if command == "/forget":
+            # Erase on request: the stored case, and the messages this client
+            # was holding for the transcript, so nothing of it is saved later.
+            orchestrator.forget_session(session_id)
+            exchanges.clear()
+            session_id = orchestrator.start_session()
+            print("Your case and its messages have been erased. A new case has started.")
+            print(f"Session {session_id}")
+            print(f"agent> {replies.GREETING}")
             continue
         result = orchestrator.handle_turn(session_id, text)
         for line in transcript.trace_lines(result):

@@ -133,6 +133,13 @@ def _situation(case: CaseFile, user_text: str) -> str:
     lines.append("- Fixes suggested earlier: " + ("; ".join(suggested) if suggested else "none"))
     reported = [reported.label for reported in case.reported_fixes]
     lines.append("- Fixes the user tried before asking: " + ("; ".join(reported) if reported else "none"))
+    if case.device_history:  # long-term memory: earlier sessions on this device and problem type
+        earlier = []
+        for past in case.device_history:
+            details = fix_catalog.get_fix(past.fix_id)
+            title = details["title"] if details else past.fix_id
+            earlier.append(f"{past.fix_id} {title} ({STATUS_WORDS[past.status]}, {past.date})")
+        lines.append("- Earlier cases on this device: " + "; ".join(earlier))
     lines.append(f'The user just wrote: "{user_text}"')
     lines.append("Choose the next step.")
     return "\n".join(lines)

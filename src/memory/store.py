@@ -10,7 +10,7 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
@@ -22,6 +22,7 @@ from core.types import (
     Category,
     CheckRecord,
     FixStatus,
+    PastFix,
     Phase,
     Reply,
     ReportedFix,
@@ -130,6 +131,7 @@ class MemoryStore:
         turn_count = self.conn.execute(
             "SELECT COALESCE(MAX(turn_no), 0) FROM turns WHERE session_id = ?", (session_id,)
         ).fetchone()[0]
+        history = self._device_history(session_id, row["device_id"], row["category"])
         return CaseFile(
             session_id=session_id,
             phase=Phase(row["phase"]),
@@ -142,7 +144,63 @@ class MemoryStore:
             checks=checks,
             recent_turns=recent,
             turn_count=turn_count,
+            device_history=history,
         )
+
+    def _device_history(self, session_id: str, device_id: Optional[str], category: Optional[str]) -> List[PastFix]:
+        """READ (long-term memory): fixes tried on this device for this problem type in earlier sessions.
+
+        Only fix IDs and the outcome the user reported are recalled, never the
+        earlier messages. When a fix was tried in more than one earlier
+        session, the latest outcome counts.
+        """
+        if not device_id or not category:
+            return []
+        latest: Dict[str, PastFix] = {}
+        for r in self.conn.execute(
+            "SELECT f.fix_id, f.status, s.updated_at, s.session_id FROM attempted_fixes f "
+            "JOIN sessions s ON s.session_id = f.session_id "
+            "WHERE s.device_id = ? AND s.category = ? AND s.session_id != ? AND f.status IN ('worked', 'failed') "
+            "ORDER BY f.id",
+            (device_id, category, session_id),
+        ):
+            latest.pop(r["fix_id"], None)  # re-insert, so the order follows the latest outcome
+            latest[r["fix_id"]] = PastFix(r["fix_id"], FixStatus(r["status"]), r["updated_at"][:10], r["session_id"])
+        return list(latest.values())
+
+    # --- privacy: erase on request, and expire --------------------------------
+
+    _SESSION_TABLES = ("tool_calls", "turns", "symptoms", "attempted_fixes", "reported_fixes", "sessions")
+
+    def delete_session(self, session_id: str) -> bool:
+        """Erase one session and everything stored for it. Returns False if it did not exist.
+
+        Its fixes also disappear from the device history that later sessions
+        recall, so nothing of the erased case is remembered anywhere.
+        """
+        exists = self.conn.execute("SELECT 1 FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
+        if exists is None:
+            return False
+        with self.transaction():  # all of the case or none of it, never half
+            self._delete_rows(session_id)
+        return True
+
+    def purge_expired(self, days: float) -> int:
+        """Erase sessions not updated for `days` days. 0 keeps everything. Returns how many were erased."""
+        if days <= 0:
+            return 0
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+        stale = [r[0] for r in self.conn.execute("SELECT session_id FROM sessions WHERE updated_at < ?", (cutoff,))]
+        if stale:
+            with self.transaction():
+                for session_id in stale:
+                    self._delete_rows(session_id)
+        return len(stale)
+
+    def _delete_rows(self, session_id: str) -> None:
+        # Called outside a turn only (the turn lock is held, no turn transaction is open).
+        for table in self._SESSION_TABLES:  # child tables first, sessions last
+            self.conn.execute(f"DELETE FROM {table} WHERE session_id = ?", (session_id,))
 
     def summary(self, session_id: str) -> Optional[Dict[str, Any]]:
         case = self.load(session_id)

@@ -42,6 +42,9 @@ the model fails, rules make the same choices, so the agent always works without 
 | FR7 | Escalate with a hand-off summary after three failed fixes, or when no untried fix is left | UC4 |
 | FR8 | Refuse invalid input, invalid tool arguments and off-topic requests without changing the case | N1, N2, N3 |
 | FR9 | With a model configured, let the model choose the checks and the fix, check every call it makes, and hand the turn to the rules whenever it fails | Live-model evidence, `tests/test_model_decisions.py` |
+| FR10 | In a new session, recall what was tried on the same device for the same problem type in earlier sessions, and use it to rank fixes | `tests/test_long_term_memory.py` |
+| FR11 | Erase a case on request, erase cases past the retention limit, and keep what the user typed out of the turn log | `tests/test_privacy.py` |
+| FR12 | Retry a temporary model failure once, and stop calling a model that keeps failing for a while | `tests/test_model_reliability.py` |
 
 ### Measurable success criteria
 
@@ -64,9 +67,9 @@ Syllabus mapping:
 
 | Lesson area | What is implemented | Where |
 |---|---|---|
-| L1 to L3: conversation workflow, controlled output, architecture | Seven-step turn loop, phase policy, fixed reply templates, input guard, output validator | `src/core/` |
+| L1 to L3: conversation workflow, controlled output, architecture | Seven-step turn loop, phase policy, fixed reply templates, input guard, output validator. Reliability (Session 3, slide 48): timeouts, one retry with backoff and jitter for a temporary model failure, a circuit breaker, rules as fallback, human hand-off. Privacy by design (Session 3, slide 16): erase on request, no raw text in the log | `src/core/`, `src/extract/model_client.py` |
 | L4: tools and function calling | Two allowlisted tools behind a gateway that validates arguments, enforces a call limit and a timeout, and returns structured errors. With a model configured, the model reads a tool card for each tool and chooses which to call and with what arguments, in a ReAct loop with the six safety guards from Session 4 | `src/tools/` |
-| L5: memory | A per-session case file in SQLite: device, symptoms, check results, every fix the agent suggested with its outcome, and every fix the user says they already tried | `src/memory/` |
+| L5: memory | A per-session case file in SQLite: device, symptoms, check results, every fix the agent suggested with its outcome, and every fix the user says they already tried. Long-term memory across sessions (Session 5, slide 8): a new case on the same device recalls which fixes worked or failed there before. Privacy controls (Session 5, slide 25): view, erase on request, a retention limit, no raw text in the turn log | `src/memory/` |
 
 Possible Phase II extension (plan only, nothing is built): approved remediation with an audit log.
 
@@ -175,7 +178,7 @@ In the terms of the Session 4 lab:
 | Iteration limit | At most 4 model calls per turn (`MAX_MODEL_STEPS`) |
 | Repetition detection | The same call twice in a turn is refused, and a check that already ran on this device is not run again |
 | Tool-failure tracking | After 2 refused or failed calls in a turn the model is stopped (`MAX_REFUSED_MODEL_CALLS`) |
-| Timeouts | 10 seconds per model call, 5 seconds per tool call |
+| Timeouts | 10 seconds per model call (a temporary failure is retried once inside the same 10 seconds), 5 seconds per tool call |
 | Input validation | The gateway's schemas check every argument; a suggested fix must be in the latest lookup's result |
 | Graceful degradation | Whenever the model is stopped or unavailable, the phase policy finishes the turn, with its own tool budget |
 
@@ -210,7 +213,7 @@ With `uv`: `uv venv --python 3.12 .venv` then `uv pip install -r requirements.tx
 
 | Command | What it does |
 |---|---|
-| `python run.py chat` | Chat in the terminal. `/case` prints the stored case file, `/quit` ends and saves a transcript to `evidence/transcripts/` |
+| `python run.py chat` | Chat in the terminal. `/case` prints the stored case file, `/forget` erases it and starts a new case, `/quit` ends and saves a transcript to `evidence/transcripts/` |
 | `python run.py serve` | Start the API and a demo chat page at http://127.0.0.1:8000 (API docs at `/docs`) |
 | `python run.py scenarios` | Run the six use cases, three negative tests and one limitation probe, and rewrite `evidence/` |
 | `python -m pytest -v` | Run the unit and end-to-end tests |
@@ -306,9 +309,27 @@ Response in rules-only mode (real output, session ID replaced):
 }
 ```
 
-Other endpoints: `POST /sessions` starts a session, `GET /sessions/{id}` returns the stored case file,
-`GET /health` reports the mode. In model mode the `/chat` response also carries `decider` and
-`model_steps` (each step's reason, tool, arguments and outcome).
+Other endpoints: `POST /sessions` starts a session, `GET /sessions/{id}` returns the stored case file
+(with `device_history` when the device had earlier cases), `DELETE /sessions/{id}` erases the case and
+its messages, and `GET /health` reports the mode and, with a model configured, the circuit breaker's
+state. In model mode the `/chat` response also carries `decider` and `model_steps` (each step's reason,
+tool, arguments and outcome).
+
+### Memory across sessions and privacy
+
+A session is one case. When a new case names a device and a problem type, the memory manager also
+reads the fixes tried on that device for that problem type in earlier sessions, with the outcome the
+user reported (the latest one counts). Only fix IDs and outcomes are recalled, never earlier
+messages. A fix that worked there is suggested first; one that did not help is offered last, because
+the cause may differ this time. The first suggestion says what is remembered, for example
+`Earlier network cases on DEV-1001: NET-01 Restart the Wi-Fi adapter did not work (2026-12-09); NET-02 Flush the DNS cache worked (2026-12-09).`
+
+| Control | How |
+|---|---|
+| View | `GET /sessions/{id}`, or `/case` in the terminal chat |
+| Erase on request | `DELETE /sessions/{id}`, or `/forget` in the terminal chat. An erased case is also gone from the device history of later cases |
+| Retention | Sessions not updated for `HELPDESK_RETENTION_DAYS` days (default 30; 0 keeps everything) are erased when the service starts and whenever a session starts |
+| No raw text in logs | The turn log replaces what the user typed (message, symptoms, their own words about fixes they tried) with its length. `HELPDESK_LOG_TEXT=true` keeps the text; the scenario runner turns it on for its own log, whose inputs are synthetic |
 
 ## 7. Model mode
 
@@ -328,6 +349,12 @@ Reading the message (step 3):
   only if the same ID is literally in the user's text.
 - On a timeout, a rate limit, a bad reply, a bad setting or any other error, the rules read the
   message instead and the turn log records why.
+- A temporary failure (HTTP 429 or 5xx, or a refused connection) is first retried once, after
+  0.25 to 0.75 seconds (backoff with jitter) or the provider's `Retry-After` if that is under 2
+  seconds. The retry fits inside the same 10 seconds; a timeout is not retried.
+- After three failed calls in a row the circuit breaker opens: for 60 seconds the provider is not
+  called and the rules take over at once (`model paused ... (circuit open)` in the turn log). After
+  the pause one trial call decides whether the model is used again. Both steps share the breaker.
 - A message the model marks as out of scope, or as a request for a summary, never changes the case.
 - Code checks two more things the model tends to get wrong: a reply that only reports on the fix
   ("it still drops") is not stored as a new symptom, and a short acknowledgement ("ok thanks") is
@@ -426,6 +453,16 @@ These are observed behaviours of the current build.
   request.
 - **One problem and one device per session.** The first device and problem type stated are kept. A
   second problem mentioned later is stored as a symptom of the first.
+- **Long-term memory is narrow.** Only the fixes the agent suggested in earlier sessions, and their
+  outcomes, are recalled, and only for the same device and problem type. Symptoms, check readings and
+  fixes the user tried on their own are not carried over. There is no authentication, so anyone who
+  knows a device ID can see that device's earlier fixes in the reply.
+- **Privacy controls cover view, erase and expiry.** A case cannot be edited, and export is the JSON
+  from `GET /sessions/{id}`. The database keeps each message until its case is erased or expires,
+  because recent turns are part of the context. The turn log keeps the model's one-line reason for
+  each step, which can repeat the user's words. With a model configured, messages go to its provider.
+- **One retry, one breaker per process.** A temporary model failure is retried once only. The
+  breaker's state is kept in memory, so restarting the service closes it.
 - **Device ID wording.** Only the `DEV` prefix is recognised. "device 1001" is not read as an ID.
 - **Synthetic tools.** The system check returns fixed readings from a JSON file, and the catalogue
   holds 15 fixes. No real device is contacted or changed.
@@ -480,9 +517,9 @@ timestamps are recorded in [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
 | Area | Code | Tests |
 |---|---|---|
 | Conversation flow | `src/app/`, `app.py`, `src/core/orchestrator.py`, `src/core/policy.py`, `src/core/input_guard.py` | `test_orchestrator.py`, `test_api.py`, `test_input_guard.py` |
-| Memory (L5) | `src/memory/` | `test_memory.py` |
+| Memory (L5) | `src/memory/` | `test_memory.py`, `test_long_term_memory.py`, `test_privacy.py` |
 | Tools (L4) | `src/tools/` (gateway, tool cards, model decider), `src/data/` | `test_tools.py`, `test_model_decisions.py` |
-| Understanding and replies | `src/extract/`, `src/core/replies.py`, `src/core/output_validator.py`, `src/app/scenarios.py` | `test_rules_extractor.py`, `test_model_client.py`, `test_policy_validator.py`, `test_scenarios.py` |
+| Understanding and replies | `src/extract/`, `src/core/replies.py`, `src/core/output_validator.py`, `src/app/scenarios.py` | `test_rules_extractor.py`, `test_model_client.py`, `test_model_reliability.py`, `test_policy_validator.py`, `test_scenarios.py` |
 
 `test_reported_fixes.py` and `test_review_findings.py` cut across all four areas.
 

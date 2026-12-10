@@ -56,15 +56,24 @@ def get_fix(fix_id: str) -> Optional[Dict[str, Any]]:
 
 
 def get_candidate_fixes(
-    category: str, exclude: Iterable[str] = (), findings: Optional[Dict[str, str]] = None
+    category: str,
+    exclude: Iterable[str] = (),
+    findings: Optional[Dict[str, str]] = None,
+    history: Optional[Dict[str, Tuple[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Return untried fixes for a category, most relevant first.
 
     `findings` maps a check type to its status. A fix tied to a check that
     failed comes first, then one tied to a warning, then general steps, and
     last a fix tied to a check that found nothing wrong.
+
+    `history` (long-term memory) maps a fix ID to (outcome, date) from an
+    earlier session on the same device. A fix that worked there comes before
+    everything else; one that did not help comes after everything else, but
+    is still offered, because the cause may be different this time.
     """
     findings = findings or {}
+    history = history or {}
     excluded = set(exclude)
     ranked = []
     for index, fix in enumerate(_fixes()):
@@ -72,7 +81,12 @@ def get_candidate_fixes(
             continue
         check = fix.get("check")
         status = findings.get(check) if check else None
-        if status == "fail":
+        past = history.get(fix["fix_id"])
+        if past and past[0] == "worked":
+            rank, basis = -1, f"it fixed this problem on this device in an earlier case on {past[1]}"
+        elif past and past[0] == "failed":
+            rank, basis = 4, f"it did not help on this device in an earlier case on {past[1]}, so it comes last"
+        elif status == "fail":
             rank, basis = 0, f"the {check} check failed"
         elif status == "warn":
             rank, basis = 1, f"the {check} check raised a warning"

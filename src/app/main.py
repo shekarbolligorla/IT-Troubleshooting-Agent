@@ -3,6 +3,7 @@
     POST /sessions            start a session
     POST /chat                send one message, get one reply
     GET  /sessions/{id}       read the stored case file
+    DELETE /sessions/{id}     erase the case file and its messages
     GET  /health              mode and status
     GET  /                    a minimal chat page for demonstrations
 """
@@ -16,9 +17,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+import config
 from core import replies
 from core.orchestrator import Orchestrator, UnknownSessionError
-from extract import extractor
+from extract import extractor, model_client
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -90,7 +92,11 @@ def create_app(orchestrator: Optional[Orchestrator] = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> Dict[str, str]:
-        return {"status": "ok", "mode": extractor.mode_label()}
+        body = {"status": "ok", "mode": extractor.mode_label()}
+        if config.model_settings() is not None:
+            # closed: the model is used; open: paused after repeated failures; half-open: next call is a trial.
+            body["model_circuit"] = model_client.BREAKER.state()
+        return body
 
     @app.post("/sessions", response_model=SessionResponse)
     def start_session() -> SessionResponse:
@@ -134,6 +140,13 @@ def create_app(orchestrator: Optional[Orchestrator] = None) -> FastAPI:
         if case is None:
             raise HTTPException(status_code=404, detail="Unknown session.")
         return case
+
+    @app.delete("/sessions/{session_id}")
+    def forget_case(session_id: str) -> Dict[str, Any]:
+        # Erase on request (Session 5, slide 25): the case file and every message of the session.
+        if not get_orchestrator().forget_session(session_id):
+            raise HTTPException(status_code=404, detail="Unknown session.")
+        return {"session_id": session_id, "deleted": True}
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:

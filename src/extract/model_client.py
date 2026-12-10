@@ -8,13 +8,24 @@ library is used. Two things use it:
   - tools.model_decider: step 5, choosing tools and a fix (function calling)
 
 Every failure raises ModelError, and the caller then falls back to rules.
+
+Reliability (Session 3, slide 48): a temporary failure (HTTP 429 or 5xx, or
+a refused connection) is retried once after a short wait with jitter, inside
+the same time budget. A timeout is not retried, because the budget is spent.
+A circuit breaker pauses the model after several failed calls in a row, so a
+provider that is down does not slow every turn; after the pause one trial
+call decides whether the model is used again.
 """
 from __future__ import annotations
 
 import json
+import random
+import socket
+import threading
+import time
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from pydantic import ValidationError
 
@@ -42,12 +53,144 @@ Rules:
   are "troubleshoot". Use "out_of_scope" only for a request about a different topic."""
 
 
-class ModelError(Exception):
-    """The model could not give a usable answer. `status` is the HTTP status, when there was one."""
+RETRY_STATUSES = {429, 500, 502, 503, 504}
 
-    def __init__(self, message: str, status: Optional[int] = None):
+
+class ModelError(Exception):
+    """The model could not give a usable answer. `status` is the HTTP status, when there was one.
+
+    `unavailable` means the provider could not be reached, timed out or
+    answered 429/5xx: only these failures count for the circuit breaker.
+    `retryable` means a second attempt may work. `retry_after` is the wait
+    the provider asked for, in seconds, when it said.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status: Optional[int] = None,
+        unavailable: bool = False,
+        retryable: bool = False,
+        retry_after: Optional[float] = None,
+    ):
         super().__init__(message)
         self.status = status
+        self.unavailable = unavailable
+        self.retryable = retryable
+        self.retry_after = retry_after
+
+
+class CircuitBreaker:
+    """Stop calling a model that keeps failing, and try again after a pause (Session 3, slide 48).
+
+    Closed: calls go through and failed calls in a row are counted.
+    Open: after MODEL_BREAKER_FAILURES failures in a row, calls fail at once,
+    without contacting the provider, for MODEL_BREAKER_COOLDOWN_S seconds.
+    Half-open: after the pause the next call is a trial. Success closes the
+    breaker; failure opens it again for another pause.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self._clock = clock
+        self._lock = threading.Lock()
+        self.failures = 0
+        self.opened_at: Optional[float] = None
+
+    def reset(self) -> None:
+        with self._lock:
+            self.failures, self.opened_at = 0, None
+
+    def before_call(self) -> None:
+        """Raise ModelError while the breaker is open."""
+        with self._lock:
+            if self.opened_at is None:
+                return
+            left = config.MODEL_BREAKER_COOLDOWN_S - (self._clock() - self.opened_at)
+            if left > 0:
+                raise ModelError(
+                    f"model paused after {self.failures} failed calls in a row "
+                    f"(circuit open, next try in {max(1, round(left))}s)"
+                )
+            # The pause is over: this call is the trial (half-open).
+
+    def record(self, ok: bool) -> None:
+        with self._lock:
+            if ok:
+                self.failures, self.opened_at = 0, None
+                return
+            self.failures += 1
+            if self.failures >= config.MODEL_BREAKER_FAILURES:
+                self.opened_at = self._clock()  # open, or open again after a failed trial
+
+    def state(self) -> str:
+        with self._lock:
+            if self.opened_at is None:
+                return "closed"
+            open_for = self._clock() - self.opened_at
+            return "open" if open_for < config.MODEL_BREAKER_COOLDOWN_S else "half-open"
+
+
+# One breaker for the process: the reading step and the decision step call the same provider.
+BREAKER = CircuitBreaker()
+_sleep = time.sleep  # replaced in tests
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> Optional[float]:
+    try:
+        value = float(exc.headers.get("Retry-After", ""))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return value if value >= 0 else None
+
+
+def _send(settings: config.ModelSettings, body: Dict[str, Any], headers: Dict[str, str], timeout: float) -> Any:
+    """One HTTP attempt. Returns the decoded JSON body; any failure becomes a ModelError."""
+    # Everything from building the request to decoding the body is inside the
+    # try block: whatever goes wrong here must become a ModelError, so the
+    # caller can fall back to rules instead of failing the turn.
+    try:
+        request = urllib.request.Request(
+            f"{settings.base_url}/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        temporary = exc.code in RETRY_STATUSES
+        reason = "rate limited" if exc.code == 429 else ("provider error" if exc.code >= 500 else "request rejected")
+        raise ModelError(
+            f"HTTP {exc.code} ({reason})",
+            status=exc.code,
+            unavailable=temporary,
+            retryable=temporary,
+            retry_after=_retry_after(exc) if temporary else None,
+        ) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        reason = getattr(exc, "reason", None)
+        timed_out = isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(reason, (TimeoutError, socket.timeout))
+        raise ModelError(
+            f"could not reach the model ({type(exc).__name__})", unavailable=True, retryable=not timed_out
+        ) from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ModelError("response body was not JSON") from exc
+    except ValueError as exc:  # for example a MODEL_BASE_URL without http:// or https://
+        raise ModelError(f"bad model settings ({exc})") from exc
+    except Exception as exc:  # for example a response that was cut off part-way
+        raise ModelError(f"request failed ({type(exc).__name__})") from exc
+
+
+def _retry_wait(exc: ModelError, attempt: int, time_left: float) -> Optional[float]:
+    """Seconds to wait before retrying, or None when the failure should not be retried."""
+    if not exc.retryable or attempt >= config.MODEL_RETRIES:
+        return None
+    wait = config.MODEL_RETRY_BACKOFF_S * (2**attempt) * random.uniform(0.5, 1.5)  # exponential backoff with jitter
+    if exc.retry_after is not None:
+        wait = max(wait, exc.retry_after)
+    if wait > config.MODEL_RETRY_MAX_WAIT_S or time_left - wait < 1.0:
+        return None  # the turn cannot afford the wait: the rules take over now
+    return wait
 
 
 def chat(
@@ -61,29 +204,29 @@ def chat(
     headers = {"Content-Type": "application/json", "User-Agent": "helpdesk-agent/0.1"}
     if settings.api_key:
         headers["Authorization"] = f"Bearer {settings.api_key}"
-    # Everything from building the request to decoding the body is inside the
-    # try block: whatever goes wrong here must become a ModelError, so the
-    # caller can fall back to rules instead of failing the turn.
-    try:
-        request = urllib.request.Request(
-            f"{settings.base_url}/chat/completions",
-            data=json.dumps(body).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        with urllib.request.urlopen(request, timeout=settings.timeout_s) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        reason = "rate limited" if exc.code == 429 else "request rejected"
-        raise ModelError(f"HTTP {exc.code} ({reason})", status=exc.code) from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise ModelError(f"could not reach the model ({type(exc).__name__})") from exc
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise ModelError("response body was not JSON") from exc
-    except ValueError as exc:  # for example a MODEL_BASE_URL without http:// or https://
-        raise ModelError(f"bad model settings ({exc})") from exc
-    except Exception as exc:  # for example a response that was cut off part-way
-        raise ModelError(f"request failed ({type(exc).__name__})") from exc
+    BREAKER.before_call()
+    # A retry fits inside the same time budget as one call, so a turn never
+    # waits longer for the model than MODEL_TIMEOUT_S.
+    deadline = time.monotonic() + settings.timeout_s
+    attempt = 0
+    while True:
+        try:
+            payload = _send(settings, body, headers, timeout=max(0.1, deadline - time.monotonic()))
+            break
+        except ModelError as exc:
+            wait = _retry_wait(exc, attempt, deadline - time.monotonic())
+            if wait is None:
+                BREAKER.record(ok=not exc.unavailable)
+                if attempt:
+                    raise ModelError(
+                        f"{exc}, again after {attempt} retry", status=exc.status, unavailable=exc.unavailable
+                    ) from exc
+                raise
+            attempt += 1
+            if usage is not None:
+                usage["retries"] = usage.get("retries", 0) + 1
+            _sleep(wait)
+    BREAKER.record(ok=True)
 
     try:
         message = payload["choices"][0]["message"]

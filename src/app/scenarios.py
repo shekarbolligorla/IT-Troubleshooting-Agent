@@ -618,7 +618,9 @@ def run_scenario(
     """
     if model_mode is None:
         model_mode = model_decides()
-    orchestrator = Orchestrator(MemoryStore(":memory:"), turn_log=turn_log or config.turn_log_path())
+    # The inputs are synthetic and the transcripts show them anyway, so this
+    # log keeps the text: it is evidence of what each turn did.
+    orchestrator = Orchestrator(MemoryStore(":memory:"), turn_log=turn_log or config.turn_log_path(), log_text=True)
     session_id = orchestrator.start_session()
     results: List[TurnResult] = []
     snapshots: List[Dict[str, Any]] = []

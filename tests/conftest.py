@@ -16,10 +16,27 @@ def isolated_settings(monkeypatch, tmp_path):
         "MODEL_REASONING_EFFORT",
         "MODEL_DECIDES",
         "TOOL_TIMEOUT_S",
+        "HELPDESK_LOG_TEXT",
+        "HELPDESK_RETENTION_DAYS",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HELPDESK_DB", str(tmp_path / "helpdesk.db"))
     monkeypatch.setenv("HELPDESK_TURN_LOG", str(tmp_path / "turn_log.jsonl"))
+
+
+@pytest.fixture(autouse=True)
+def fresh_model_breaker(monkeypatch):
+    """The circuit breaker lives for the whole process, so every test starts with it closed.
+
+    Retry waits are skipped to keep the suite fast; test_model_reliability.py
+    checks the waits that would have been made.
+    """
+    from extract import model_client
+
+    model_client.BREAKER.reset()
+    monkeypatch.setattr(model_client, "_sleep", lambda seconds: None)
+    yield
+    model_client.BREAKER.reset()
 
 
 @pytest.fixture

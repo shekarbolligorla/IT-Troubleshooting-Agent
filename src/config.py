@@ -27,6 +27,12 @@ MAX_FAILED_FIXES = 3
 # Guards on the model's decision loop (Session 4: iteration limit and failure tracking).
 MAX_MODEL_STEPS = 4  # model calls the decision loop may make in one turn
 MAX_REFUSED_MODEL_CALLS = 2  # tool calls the app may refuse in one turn before the rules take over
+# Model reliability (Session 3, slide 48: retries with backoff and jitter, circuit breakers).
+MODEL_RETRIES = 1  # extra attempts after a temporary failure: HTTP 429 or 5xx, or connection refused
+MODEL_RETRY_BACKOFF_S = 0.5  # base wait before a retry; jitter makes it 0.25 to 0.75 s
+MODEL_RETRY_MAX_WAIT_S = 2.0  # a provider that asks to wait longer is not retried in this turn
+MODEL_BREAKER_FAILURES = 3  # failed model calls in a row that pause the model
+MODEL_BREAKER_COOLDOWN_S = 60.0  # seconds the model stays paused before one trial call
 
 
 def _read_env_text(env_path: Path) -> Optional[str]:
@@ -93,6 +99,27 @@ def turn_log_path() -> Path:
 
 def tool_timeout_s() -> float:
     return _float("TOOL_TIMEOUT_S", 5.0)
+
+
+def _flag(name: str, default: bool) -> bool:
+    value = (os.getenv(name) or "").strip().lower()
+    if not value:
+        return default
+    return value not in ("0", "false", "no")
+
+
+def log_text() -> bool:
+    """Whether the turn log may keep what the user typed (Session 5, slide 25: "never log raw memories").
+
+    Off by default. The scenario runner turns it on for its own log, because
+    those messages are synthetic test inputs that the transcripts show anyway.
+    """
+    return _flag("HELPDESK_LOG_TEXT", False)
+
+
+def retention_days() -> float:
+    """Days a session is kept after its last update (Session 5, slide 25: "set retention limits"). 0 keeps everything."""
+    return max(0.0, _float("HELPDESK_RETENTION_DAYS", 30.0))
 
 
 @dataclass(frozen=True)

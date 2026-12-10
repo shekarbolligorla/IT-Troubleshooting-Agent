@@ -33,7 +33,9 @@ class _Handler(BaseHTTPRequestHandler):
             status, payload = server.script.pop(0) if server.script else (200, reply_without_tool_call())
         else:
             server.reading_requests.append(body)
-            status, payload = 500, {"error": "reading messages is not part of these tests"}
+            # A permanent refusal (400), so it is not retried and does not
+            # count as the provider being down for the circuit breaker.
+            status, payload = 400, {"error": "reading messages is not part of these tests"}
         data = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -322,10 +324,19 @@ def test_a_reply_without_a_tool_call_is_refused_and_the_model_asked_to_continue(
 
 
 def test_a_provider_error_hands_the_turn_to_the_rules(model, chat):
-    model.script = [(429, {"error": {"message": "rate limit"}})]
+    rate_limited = (429, {"error": {"message": "rate limit"}})
+    model.script = [rate_limited, rate_limited]  # the first call and its one retry
     result = chat(WIFI)
-    assert result.decider == "rules" and result.decider_note == "model not used: HTTP 429 (rate limited)"
+    assert result.decider == "rules"
+    assert result.decider_note == "model not used: HTTP 429 (rate limited), again after 1 retry"
     assert result.decision_steps == [] and result.reply.fix_id == "NET-01"
+
+
+def test_one_rate_limit_is_retried_and_the_model_still_decides(model, chat):
+    model.script = [(429, {"error": {"message": "rate limit"}})] + dns_then_net_02()
+    result = chat(WIFI)
+    assert result.decider == "model" and result.reply.fix_id == "NET-02"
+    assert result.model_usage["retries"] == 1 and len(model.decision_requests) == 4
 
 
 def test_a_wrong_device_found_by_the_model_is_asked_for_again(model, chat):
