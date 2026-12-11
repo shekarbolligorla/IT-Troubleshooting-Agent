@@ -9,7 +9,7 @@ actual recording timestamps, and signatures before submission.
 | Item | Value |
 |---|---|
 | Group ID | 102 |
-| Coordinator | Not identified in repository; team to confirm |
+| Coordinator | Perla Harish |
 | Project number | P07 |
 | Project number calculation | A (Perla Rajesh) = 5310, B (Perla Harish) = 5065, C (Bolligorla Shekar) = 5951, D (Sukanya Yadav) = 5630. Sum = 21956. Sum mod 50 = 6. P = 6 + 1 = 7 |
 
